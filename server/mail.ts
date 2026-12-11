@@ -90,5 +90,5 @@ export function sendAcademyWelcome(env: Env, to: string, origin: string, p: { na
   );
   const text = `Hi ${p.name || 'Grower'},\n\nYour Growth DNA: ${archetypeName} (${t.title}).\nStrengths: ${t.strengths}\nWhere to grow: ${t.growth}\n\n` +
     `A short lesson opens each day for 7 days in the Academy tab: ${app}\n\nDon't want Academy e-mails? Reply "unsubscribe".\nSupport: ${SUPPORT_URL}\n`;
-  return send(env, to, `${t.emoji} Your ${archetypeName} Growth Blueprint`, html, text, 'GrowOS Academy');
+  return send(env, to, `${t.emoji} Your ${archetypeName.replace(/^The\s+/i, '')} Growth Blueprint`, html, text, 'GrowOS Academy');
 }
