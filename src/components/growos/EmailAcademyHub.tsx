@@ -193,7 +193,7 @@ export default function EmailAcademyHub() {
           </div>
 
           <div className="glass-card p-5 text-left max-w-sm mx-auto">
-            <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">Included in the course:</h3>
+            <h3 className="text-xs font-bold text-foreground/80 uppercase tracking-wider mb-3">Included in the course:</h3>
             <div className="space-y-2 text-sm text-foreground/80">
               <p className="flex items-center gap-2">🌱 <span className="font-medium">Day 1:</span> Custom Archetype Blueprint</p>
               <p className="flex items-center gap-2">⚠️ <span className="font-medium">Day 2:</span> The Shadow Bottleneck Hack</p>
