@@ -25,6 +25,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS purchases_ref ON purchases(client_reference_id)`,
   `CREATE INDEX IF NOT EXISTS purchases_pi ON purchases(payment_intent)`,
   `CREATE TABLE IF NOT EXISTS restore_requests (email TEXT PRIMARY KEY, last_sent INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS academy_sends (email TEXT PRIMARY KEY, last_sent INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS event_counts (
      day TEXT NOT NULL, name TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (day, name))`,
@@ -114,6 +115,21 @@ export async function allowRestoreEmail(db: D1Database, email: string): Promise<
   const row = await db.prepare('SELECT last_sent FROM restore_requests WHERE email=?').bind(email).first<{ last_sent: number }>();
   if (row && now - row.last_sent < 120_000) return false;
   await db.prepare('INSERT INTO restore_requests (email,last_sent) VALUES (?,?) ON CONFLICT(email) DO UPDATE SET last_sent=excluded.last_sent').bind(email, now).run();
+  return true;
+}
+
+/** Academy welcome e-mail: at most one per address per 24 h, and at most `dailyCap` in total per UTC day. */
+export async function allowAcademyEmail(db: D1Database, email: string, dailyCap = 300): Promise<boolean> {
+  const now = Date.now();
+  const row = await db.prepare('SELECT last_sent FROM academy_sends WHERE email=?').bind(email).first<{ last_sent: number }>();
+  if (row && now - row.last_sent < 86_400_000) return false;
+  const day = new Date().toISOString().slice(0, 10);
+  const c = await db.prepare("SELECT count FROM event_counts WHERE day=? AND name='academy_email'").bind(day).first<{ count: number }>();
+  if (c && c.count >= dailyCap) return false;
+  await db.batch([
+    db.prepare('INSERT INTO academy_sends (email,last_sent) VALUES (?,?) ON CONFLICT(email) DO UPDATE SET last_sent=excluded.last_sent').bind(email, now),
+    db.prepare("INSERT INTO event_counts (day,name,count) VALUES (?,'academy_email',1) ON CONFLICT(day,name) DO UPDATE SET count=count+1").bind(day),
+  ]);
   return true;
 }
 

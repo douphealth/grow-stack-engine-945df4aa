@@ -3,8 +3,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
 import { generatePersonalizedEmail, EMAIL_TEMPLATES } from '@/lib/growos-emails';
 import { supabase } from '@/integrations/supabase/client';
-import { ChevronLeft, Mail, MailOpen, Copy, Check, Sparkles, User, Calendar, Play, Crown, ArrowRight, Info } from 'lucide-react';
+import { ChevronLeft, Mail, MailOpen, Copy, Check, Sparkles, User, Calendar, Play, Crown, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
+
+const ACADEMY_START_KEY = 'growos-academy-start';
+const DAY_MS = 86400000;
+const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
 export default function EmailAcademyHub() {
   const {
@@ -17,7 +23,18 @@ export default function EmailAcademyHub() {
   const [copied, setCopied] = useState(false);
   const [subscribeEmail, setSubscribeEmail] = useState('');
   const [isSubscribing, setIsSubscribing] = useState(false);
-  const [unlockAll, setUnlockAll] = useState(false);
+  // Lessons unlock one per calendar day from the day the visitor joined (kept on this device).
+  const [startedAt, setStartedAt] = useState<number | null>(() => {
+    const v = Number(localStorage.getItem(ACADEMY_START_KEY));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  });
+  useEffect(() => {
+    if (subscribedToAcademy && !startedAt) {
+      const now = Date.now();
+      localStorage.setItem(ACADEMY_START_KEY, String(now));
+      setStartedAt(now);
+    }
+  }, [subscribedToAcademy, startedAt]);
 
   // Mark selected email as read when opened
   useEffect(() => {
@@ -36,7 +53,7 @@ export default function EmailAcademyHub() {
   const handleManualSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = subscribeEmail.trim();
-    if (!trimmed || !trimmed.includes('@')) {
+    if (!isValidEmail(trimmed)) {
       toast.error('Please enter a valid email address.');
       return;
     }
@@ -54,11 +71,15 @@ export default function EmailAcademyHub() {
     } catch (err) {
       console.warn('Supabase insert failed. Saving locally.', err);
     }
+    // Day 1 welcome e-mail (Pages Function /functions/v1/send-academy-email); the lesson is in the app either way.
+    supabase.functions.invoke('send-academy-email', {
+      body: { email: trimmed.toLowerCase(), name: userName || 'Grower', archetypeId: archetype?.id || 'evolver', archetypeName: archetype?.name || 'The Evolver', primaryGoal: primaryGoal || 'mindset' },
+    }).catch((err) => console.warn('GrowOS Academy delivery failed:', err));
 
-    setUserEmail(trimmed);
+    setUserEmail(trimmed.toLowerCase());
     setSubscribedToAcademy(true);
     setIsSubscribing(false);
-    toast.success('Welcome to the Growth Academy! 🎉');
+    toast.success('You joined the Growth Academy. Day 1 is open below.');
   };
 
   // Get active email object
@@ -67,17 +88,15 @@ export default function EmailAcademyHub() {
   // Count total read
   const totalRead = EMAIL_TEMPLATES.filter(t => academyEmailsRead[t.day]).length;
 
-  // Determine if a day is unlocked (Day 1 is unlocked immediately, other days unlock or show unlock option)
-  const isUnlocked = (day: number) => {
-    if (unlockAll) return true;
-    return day === 1; // Simulated Day 1 immediately unlocked
-  };
+  // Day 1 opens on joining; day N opens N-1 calendar days later.
+  const unlockTime = (day: number) => startOfDay(startedAt ?? Date.now()) + (day - 1) * DAY_MS;
+  const isUnlocked = (day: number) => day === 1 || Date.now() >= unlockTime(day);
 
   // Parses raw copywriting with markdown into beautiful themed visual blocks for the simulated inbox
   const renderEmailBody = (bodyText: string) => {
     return bodyText.split("\n\n").map((para, idx) => {
       // Process bold elements and links
-      const html = para
+      const html = escapeHtml(para)
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color: #10b981; font-weight: 700; text-decoration: none; border-bottom: 1px dashed rgba(16, 185, 129, 0.4);">$1</a>');
 
@@ -143,28 +162,17 @@ export default function EmailAcademyHub() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setScreen('home')}
+            aria-label="Back to home"
             className="p-2 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div>
             <h1 className="text-xl font-heading font-bold text-foreground">Growth Academy</h1>
-            <p className="text-xs text-muted-foreground">7-Day High-Performance Email Copywriting</p>
+            <p className="text-xs text-muted-foreground">7-day course · one lesson a day</p>
           </div>
         </div>
         
-        {subscribedToAcademy && (
-          <button
-            onClick={() => {
-              setUnlockAll(!unlockAll);
-              toast.success(unlockAll ? 'Sequence reset to standard flow' : 'All 7 days unlocked for review! ⚡');
-            }}
-            className="px-2.5 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-all flex items-center gap-1"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            {unlockAll ? 'Reset Flow' : 'Unlock All'}
-          </button>
-        )}
       </div>
 
       {/* UNSUBSCRIBED PROMO STATE */}
@@ -180,17 +188,17 @@ export default function EmailAcademyHub() {
           <div>
             <h2 className="text-2xl font-heading font-bold text-foreground">Activate Your Academy</h2>
             <p className="text-muted-foreground text-sm mt-2 max-w-sm mx-auto leading-relaxed">
-              Unlock a hyper-personalized 7-day email training series matching your **{archetype?.name || 'Archetype'}** Growth DNA.
+              A short 7-day course written for your <strong className="text-foreground">{archetype?.name || 'archetype'}</strong> Growth DNA: one lesson a day, in the app, plus a welcome e-mail.
             </p>
           </div>
 
           <div className="glass-card p-5 text-left max-w-sm mx-auto">
-            <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">Included in the course:</h3>
+            <h3 className="text-xs font-bold text-foreground/80 uppercase tracking-wider mb-3">Included in the course:</h3>
             <div className="space-y-2 text-sm text-foreground/80">
               <p className="flex items-center gap-2">🌱 <span className="font-medium">Day 1:</span> Custom Archetype Blueprint</p>
               <p className="flex items-center gap-2">⚠️ <span className="font-medium">Day 2:</span> The Shadow Bottleneck Hack</p>
               <p className="flex items-center gap-2">🔄 <span className="font-medium">Day 3:</span> Atomic Habit Stacking</p>
-              <p className="flex items-center gap-2">🧠 <span className="font-medium">Day 4-7:</span> Neuro-Shifts, Sleep & Analytics</p>
+              <p className="flex items-center gap-2">🧠 <span className="font-medium whitespace-nowrap">Days 4–7:</span> Neuro-Shifts, Sleep & Analytics</p>
             </div>
           </div>
 
@@ -198,6 +206,8 @@ export default function EmailAcademyHub() {
             <input
               type="email"
               placeholder="Enter your email address"
+              aria-label="Email address"
+              autoComplete="email"
               value={subscribeEmail}
               onChange={(e) => setSubscribeEmail(e.target.value)}
               disabled={isSubscribing}
@@ -219,7 +229,7 @@ export default function EmailAcademyHub() {
           
           {/* Progress bar info */}
           <div className="flex items-center justify-between text-xs text-muted-foreground bg-secondary/30 px-3 py-2 rounded-lg">
-            <span>Progress: {totalRead} of 7 emails read</span>
+            <span>Progress: {totalRead} of 7 lessons read</span>
             <span className="font-semibold text-primary">{Math.round((totalRead / 7) * 100)}%</span>
           </div>
 
@@ -274,21 +284,11 @@ export default function EmailAcademyHub() {
                     🔒
                   </div>
                   <div>
-                    <h3 className="font-heading font-bold text-foreground">Day {selectedDay} Email is Locked</h3>
+                    <h3 className="font-heading font-bold text-foreground">Day {selectedDay} opens {new Date(unlockTime(selectedDay)).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</h3>
                     <p className="text-muted-foreground text-xs max-w-[240px] mx-auto mt-1">
-                      In the live sequence, this email is sent 24 hours after the previous step.
+                      One lesson a day works better than seven at once. Come back then to read it here.
                     </p>
                   </div>
-                  <button
-                    onClick={() => {
-                      setUnlockAll(true);
-                      toast.success('All 7 days unlocked for review! ⚡');
-                    }}
-                    className="mt-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground font-semibold text-xs hover:opacity-90 transition-all flex items-center gap-1.5"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Unlock for Review (Simulate)
-                  </button>
                 </div>
               ) : (
                 /* UNLOCKED DETAIL VIEW */
@@ -408,14 +408,6 @@ export default function EmailAcademyHub() {
               )}
             </div>
 
-          </div>
-
-          {/* Email sequence explanation note */}
-          <div className="flex gap-2 items-start p-3 bg-secondary/20 rounded-xl border border-border/30">
-            <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-            <p className="text-[10px] text-muted-foreground leading-relaxed">
-              <span className="font-semibold text-foreground">Reviewer Note:</span> This email sequencer shows the copywriting sequence users will receive automatically in their email inbox. Use the <span className="text-primary font-medium">Unlock All</span> button to inspect the dynamic templates.
-            </p>
           </div>
 
         </div>
