@@ -20,7 +20,7 @@ export default function LeadCapture() {
     setLeadCaptureStage,
   } = useGrowOS();
   const [email, setEmail] = useState('');
-  const [optIn, setOptIn] = useState(true);
+  const [optIn, setOptIn] = useState(false); // consent must be an active choice
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isMidQuiz = leadCaptureStage === 'mid-quiz';
@@ -75,14 +75,17 @@ export default function LeadCapture() {
     setIsLoading(true);
 
     const normalizedEmail = trimmedEmail.toLowerCase();
-    const { error: dbError } = await supabase.from('leads').insert({
-      email: normalizedEmail,
-      name: userName || 'Grower',
-      archetype: isMidQuiz ? 'quiz-in-progress' : archetype?.id || 'evolver',
-      primary_goal: isMidQuiz ? 'pending' : primaryGoal || 'mindset',
-    });
-    if (dbError && !/duplicate|already exists|unique/i.test(dbError.message)) {
-      console.warn('GrowOS Lead Capture: lead storage failed.', dbError);
+    // The lead endpoint adds the address to the Academy mailing list, so it is only called with consent.
+    if (optIn) {
+      const { error: dbError } = await supabase.from('leads').insert({
+        email: normalizedEmail,
+        name: userName || 'Grower',
+        archetype: isMidQuiz ? 'quiz-in-progress' : archetype?.id || 'evolver',
+        primary_goal: isMidQuiz ? 'pending' : primaryGoal || 'mindset',
+      });
+      if (dbError && !/duplicate|already exists|unique/i.test(dbError.message)) {
+        console.warn('GrowOS Lead Capture: lead storage failed.', dbError);
+      }
     }
 
     setUserEmail(normalizedEmail);
@@ -187,13 +190,15 @@ export default function LeadCapture() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Input wrapper */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
+                <label htmlFor="lead-email" className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
                   Email Address
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/60" />
                   <input
+                    id="lead-email"
                     type="email"
+                    autoComplete="email"
                     placeholder="name@company.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -210,9 +215,9 @@ export default function LeadCapture() {
                   checked={optIn}
                   onChange={(e) => setOptIn(e.target.checked)}
                   disabled={isLoading}
-                  className="sr-only"
+                  className="sr-only peer"
                 />
-                <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
+                <div aria-hidden className={`peer-focus-visible:ring-2 peer-focus-visible:ring-primary w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-all ${
                   optIn ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 hover:border-muted-foreground/60'
                 }`}>
                   {optIn && <Check className="w-3.5 h-3.5" />}

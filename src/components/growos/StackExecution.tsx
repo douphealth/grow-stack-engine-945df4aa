@@ -173,7 +173,7 @@ export default function StackExecution() {
     <div className="min-h-screen flex flex-col relative">
       {/* Header */}
       <div className="flex items-center justify-between p-4">
-        <button onClick={() => setScreen('home')} className="p-2 rounded-lg bg-secondary/50 text-muted-foreground">
+        <button onClick={() => setScreen('home')} aria-label="Close stack and go home" className="p-2 rounded-lg bg-secondary/50 text-muted-foreground">
           <X className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-2">

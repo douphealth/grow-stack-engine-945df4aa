@@ -49,7 +49,7 @@ export default function JournalScreen() {
   return (
     <div className="min-h-screen pb-24 px-5 pt-6 max-w-md mx-auto">
       <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => setScreen('home')} className="p-2 rounded-lg bg-secondary text-muted-foreground">
+        <button onClick={() => setScreen('home')} aria-label="Back to home" className="p-2 rounded-lg bg-secondary text-muted-foreground">
           <ChevronLeft className="w-5 h-5" />
         </button>
         <div className="flex-1">

@@ -38,6 +38,7 @@ export default function HomeScreen() {
           {!isPro && (
             <button
               onClick={() => setScreen('upgrade')}
+              aria-label="Upgrade to GrowOS PRO"
               className="p-2.5 rounded-xl bg-accent/10 text-accent hover:bg-accent/20 transition-all"
             >
               <Crown className="w-5 h-5" />
@@ -45,6 +46,7 @@ export default function HomeScreen() {
           )}
           <button
             onClick={() => setScreen('profile')}
+            aria-label="Profile"
             className="p-2.5 rounded-xl bg-secondary text-muted-foreground hover:text-foreground transition-all"
           >
             <User className="w-5 h-5" />

@@ -12,6 +12,7 @@ import { onRequestPost as redeem } from '../functions/api/license/redeem';
 import { onRequestPost as webhook } from '../functions/api/stripe/webhook';
 import { onRequestPost as event } from '../functions/api/event';
 import { onRequestGet as config } from '../functions/api/config';
+import { onRequestPost as academy } from '../functions/functions/v1/send-academy-email';
 import { onRequestPost as dlPost, onRequestGet as dlGet } from '../functions/api/download/[addon]';
 import { paymentLinkFor, totalCents } from '../shared/catalog';
 
@@ -296,5 +297,33 @@ describe('behind the Worker proxy (request on *.pages.dev, browser Origin = APP_
     const link = mails.find((m) => m.subject === 'Your GrowOS restore link')!.html;
     expect(link).toContain(`${ORIGIN}/?restore=`);
     expect(link).not.toContain('pages.dev');
+  });
+});
+
+describe('academy welcome e-mail (/functions/v1/send-academy-email)', () => {
+  it('sends Day 1 once per address per day, with escaped content', async () => {
+    const r1 = await academy(ctx('/functions/v1/send-academy-email', { email: 'New@Example.com', name: '<b>Ann</b>', archetypeId: 'alchemist' }));
+    expect(r1.status).toBe(200);
+    expect(await r1.json()).toMatchObject({ ok: true, sent: true });
+    expect(mails).toHaveLength(1);
+    expect(mails[0].to).toBe('new@example.com');
+    expect(mails[0].subject).toContain('The Alchemist');
+    expect(mails[0].html).toContain('&lt;b&gt;Ann&lt;/b&gt;');
+    expect(mails[0].html).not.toContain('<b>Ann</b>');
+    expect(mails[0].html).toContain(ORIGIN + '/');
+    const r2 = await academy(ctx('/functions/v1/send-academy-email', { email: 'new@example.com', archetypeId: 'alchemist' }));
+    expect(await r2.json()).toMatchObject({ ok: true, sent: false });
+    expect(mails).toHaveLength(1);
+  });
+  it('falls back to a known archetype and rejects bad input and cross-site calls', async () => {
+    await academy(ctx('/functions/v1/send-academy-email', { email: 'a@example.com', archetypeId: '"><script>' }));
+    expect(mails[0].subject).toContain('The Evolver');
+    expect((await academy(ctx('/functions/v1/send-academy-email', { email: 'not-an-email' }))).status).toBe(400);
+    expect((await academy(ctx('/functions/v1/send-academy-email', { email: 'b@example.com' }, { headers: { origin: 'https://evil.test' } }))).status).toBe(403);
+    expect(mails).toHaveLength(1);
+  });
+  it('answers 503 when mail is not configured', async () => {
+    env.BREVO_API_KEY = undefined;
+    expect((await academy(ctx('/functions/v1/send-academy-email', { email: 'c@example.com' }))).status).toBe(503);
   });
 });
