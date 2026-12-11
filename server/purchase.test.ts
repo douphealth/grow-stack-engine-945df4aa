@@ -307,7 +307,7 @@ describe('academy welcome e-mail (/functions/v1/send-academy-email)', () => {
     expect(await r1.json()).toMatchObject({ ok: true, sent: true });
     expect(mails).toHaveLength(1);
     expect(mails[0].to).toBe('new@example.com');
-    expect(mails[0].subject).toContain('The Alchemist');
+    expect(mails[0].subject).toContain('Your Alchemist Growth Blueprint');
     expect(mails[0].html).toContain('&lt;b&gt;Ann&lt;/b&gt;');
     expect(mails[0].html).not.toContain('<b>Ann</b>');
     expect(mails[0].html).toContain(ORIGIN + '/');
@@ -317,7 +317,7 @@ describe('academy welcome e-mail (/functions/v1/send-academy-email)', () => {
   });
   it('falls back to a known archetype and rejects bad input and cross-site calls', async () => {
     await academy(ctx('/functions/v1/send-academy-email', { email: 'a@example.com', archetypeId: '"><script>' }));
-    expect(mails[0].subject).toContain('The Evolver');
+    expect(mails[0].subject).toContain('Your Evolver Growth Blueprint');
     expect((await academy(ctx('/functions/v1/send-academy-email', { email: 'not-an-email' }))).status).toBe(400);
     expect((await academy(ctx('/functions/v1/send-academy-email', { email: 'b@example.com' }, { headers: { origin: 'https://evil.test' } }))).status).toBe(403);
     expect(mails).toHaveLength(1);

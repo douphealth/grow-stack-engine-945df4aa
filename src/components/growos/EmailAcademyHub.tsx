@@ -228,7 +228,7 @@ export default function EmailAcademyHub() {
         <div className="flex-1 flex flex-col space-y-4 min-h-0">
           
           {/* Progress bar info */}
-          <div className="flex items-center justify-between text-xs text-muted-foreground bg-secondary/30 px-3 py-2 rounded-lg">
+          <div className="flex items-center justify-between text-xs text-foreground/80 bg-secondary/30 px-3 py-2 rounded-lg">
             <span>Progress: {totalRead} of 7 lessons read</span>
             <span className="font-semibold text-primary">{Math.round((totalRead / 7) * 100)}%</span>
           </div>
@@ -397,7 +397,7 @@ export default function EmailAcademyHub() {
                         href="https://gearuptogrow.com"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 py-2.5 rounded-xl bg-secondary text-muted-foreground text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-secondary/80 hover:text-foreground transition-all"
+                        className="flex-1 py-2.5 rounded-xl bg-secondary text-foreground/80 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-secondary/80 hover:text-foreground transition-all"
                       >
                         🌐 Visit Blog
                       </a>
