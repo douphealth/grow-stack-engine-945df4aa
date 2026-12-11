@@ -104,7 +104,7 @@ export function sendAcademyWelcome(env: Env, to: string, origin: string, p: { na
     `<p>Hi ${name},</p>` +
     `<p>Here is your Growth DNA blueprint. For the next 6 days, a short lesson written for your archetype arrives by e-mail each morning, and it opens in the <b>Academy</b> tab of GrowOS too.</p>` +
     `<p><b>Your strengths:</b> ${esc(t.strengths)}<br><b>Where to grow:</b> ${esc(t.growth)}</p>`,
-    { preheader: `Your Growth DNA: ${archetypeName}, ${t.title}. Lesson 2 arrives tomorrow morning.`, app, unsubUrl, lessonLine: 'Lesson 1 of 7.' },
+    { preheader: `Your Growth DNA: ${archetypeName}, ${t.title}. One short lesson a day for the next 6 days.`, app, unsubUrl, lessonLine: 'Lesson 1 of 7.' },
   );
   const text = `Hi ${plainName},\n\nYour Growth DNA: ${archetypeName} (${t.title}).\nStrengths: ${t.strengths}\nWhere to grow: ${t.growth}\n\n` +
     `For the next 6 days a short lesson arrives each morning, and opens in the Academy tab: ${app}\n\n` +
