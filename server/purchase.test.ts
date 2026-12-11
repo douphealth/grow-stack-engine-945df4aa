@@ -327,3 +327,115 @@ describe('academy welcome e-mail (/functions/v1/send-academy-email)', () => {
     expect((await academy(ctx('/functions/v1/send-academy-email', { email: 'c@example.com' }))).status).toBe(503);
   });
 });
+
+describe('academy drip (days 2-7)', () => {
+  const H = 3_600_000;
+  const db = () => (env.DB as ReturnType<typeof createD1>).raw;
+  const row = (email: string) => db().prepare('SELECT * FROM academy_drip WHERE email=?').get(email) as Record<string, number | string>;
+  const lessonMails = () => mails.filter((m) => /Lesson [2-7] of 7/.test(m.html));
+  // Athens in winter: getTimezoneOffset() = -120. Join at 2026-12-12 21:30 local (19:30 UTC).
+  const JOIN = Date.UTC(2026, 11, 12, 19, 30);
+  const join = async (email = 'ann@example.com', extra: Record<string, unknown> = {}) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(JOIN);
+    const r = await academy(ctx('/functions/v1/send-academy-email', { email, name: 'Ann', archetypeId: 'driver', primaryGoal: 'stress', tzOffset: -120, ...extra }));
+    expect(r.status).toBe(200);
+    vi.useRealTimers();
+  };
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('enrols on Day 1 with an unsubscribe link and one-click headers', async () => {
+    const sent: { headers?: Record<string, string> }[] = [];
+    const f = globalThis.fetch as ReturnType<typeof vi.fn>;
+    const orig = f.getMockImplementation()!;
+    f.mockImplementation(async (i: RequestInfo | URL, init?: RequestInit) => { sent.push(JSON.parse(String(init?.body))); return orig(i, init); });
+    await join();
+    const r = row('ann@example.com');
+    expect(r).toMatchObject({ last_day: 1, unsub: 0, archetype: 'driver', goal: 'stress', name: 'Ann' });
+    // Day 2 due at 08:00 Athens on 13 Dec = 06:00 UTC.
+    expect(r.next_due).toBe(Date.UTC(2026, 11, 13, 6, 0));
+    expect(mails[0].html).toContain(`${ORIGIN}/api/academy/unsubscribe?u=${r.uid}`);
+    expect(mails[0].html).not.toContain('Stripe');
+    expect(sent[0].headers).toEqual({ 'List-Unsubscribe': `<${ORIGIN}/api/academy/unsubscribe?u=${r.uid}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
+  });
+
+  it('sends each lesson once, at 08:00 local, one per day, then stops after day 7', async () => {
+    await join();
+    const { runDrip } = await import('./academy');
+    const { sendAcademyLesson } = await import('./mail');
+    const run = (t: number) => runDrip(env.DB!, ORIGIN, (to, l, u) => sendAcademyLesson(env, to, ORIGIN, l, u), { now: t });
+    expect((await run(Date.UTC(2026, 11, 13, 5, 0))).sent).toBe(0); // 07:00 local: not yet
+    expect((await run(Date.UTC(2026, 11, 13, 6, 5))).sent).toBe(1); // 08:05 local: Day 2
+    expect((await run(Date.UTC(2026, 11, 13, 6, 20))).sent).toBe(0); // throttled
+    expect((await run(Date.UTC(2026, 11, 13, 9, 0))).sent).toBe(0); // ran, nothing due
+    expect(lessonMails()).toHaveLength(1);
+    const m = lessonMails()[0];
+    expect(m.subject).toBe('The hidden trap holding Drivers back...');
+    expect(m.html).toContain('Lesson 2 of 7');
+    expect(m.html).toContain('For <strong>Drivers</strong>');
+    expect(m.html).not.toMatch(/\{[a-z_]+\}|\*\*/);
+    for (let d = 3; d <= 7; d++) await run(Date.UTC(2026, 11, 11 + d, 6, 5));
+    expect(lessonMails().map((x) => /Lesson (\d) of 7/.exec(x.html)![1])).toEqual(['2', '3', '4', '5', '6', '7']);
+    expect(lessonMails()[1].html).toContain('Reduce Stress'); // goal label in Day 3
+    expect(row('ann@example.com')).toMatchObject({ last_day: 7, next_due: 0 });
+    expect((await run(Date.UTC(2026, 11, 20, 6, 5))).due).toBe(0);
+  });
+
+  it('after an outage sends only one lesson per 20 h, and retries failed sends', async () => {
+    await join();
+    const { runDrip } = await import('./academy');
+    const { sendAcademyLesson } = await import('./mail');
+    let fail = true;
+    const run = (t: number) => runDrip(env.DB!, ORIGIN, async (to, l, u) => (fail ? false : sendAcademyLesson(env, to, ORIGIN, l, u)), { now: t, force: true });
+    expect(await run(Date.UTC(2026, 11, 13, 6, 5))).toMatchObject({ sent: 0, failed: 1 });
+    expect(row('ann@example.com')).toMatchObject({ last_day: 1, fails: 1 });
+    fail = false;
+    expect((await run(Date.UTC(2026, 11, 16, 6, 5))).sent).toBe(1); // 3 days late: Day 2 only
+    expect((await run(Date.UTC(2026, 11, 16, 12, 0))).sent).toBe(0);
+    expect((await run(Date.UTC(2026, 11, 17, 1, 0))).sent).toBe(0); // 19 h later: still waits
+    expect((await run(Date.UTC(2026, 11, 17, 6, 10))).sent).toBe(1); // Day 3
+  });
+
+  it('unsubscribe: GET asks, POST (incl. one-click) stops the drip; rejoining restarts it', async () => {
+    await join();
+    const { onRequestGet, onRequestPost } = await import('../functions/api/academy/unsubscribe');
+    const uid = row('ann@example.com').uid as string;
+    const g = await onRequestGet(ctx(`/api/academy/unsubscribe?u=${uid}`));
+    expect(g.status).toBe(200);
+    expect(await g.text()).toContain('<form method="post"');
+    expect(row('ann@example.com').unsub).toBe(0);
+    expect((await onRequestGet(ctx('/api/academy/unsubscribe?u=bad'))).status).toBe(404);
+    const p = await onRequestPost(ctx(`/api/academy/unsubscribe?u=${uid}`, 'List-Unsubscribe=One-Click', { headers: { 'content-type': 'application/x-www-form-urlencoded' } }));
+    expect(p.status).toBe(200);
+    expect(await p.text()).toContain('You are unsubscribed');
+    await settle();
+    expect(row('ann@example.com').unsub).toBe(1);
+    const { runDrip } = await import('./academy');
+    expect((await runDrip(env.DB!, ORIGIN, async () => true, { now: Date.UTC(2026, 11, 13, 6, 5) })).due).toBe(0);
+    // Joining again (explicit opt-in) a day later restarts the course.
+    db().prepare('UPDATE academy_sends SET last_sent=0').run();
+    await join('ann@example.com');
+    expect(row('ann@example.com')).toMatchObject({ unsub: 0, last_day: 1 });
+  });
+
+  it('escapes names and keeps subjects on one line; unknown tz falls back to UTC', async () => {
+    await join('x@example.com', { name: '<img src=x>\r\nBcc: a@b.c', tzOffset: 'nope' });
+    expect(row('x@example.com').next_due).toBe(Date.UTC(2026, 11, 13, 8, 0));
+    const { renderLesson } = await import('./academy');
+    const l = renderLesson(5, { name: row('x@example.com').name as string, archetypeId: 'driver', goal: 'stress' });
+    expect(l.subject).not.toMatch(/[\r\n]/);
+    expect(l.html).toContain('&lt;img src=x&gt;');
+    expect(l.html).not.toContain('<img');
+  });
+
+  it('drip endpoint and /api/config trigger runs', async () => {
+    const { onRequestPost: drip } = await import('../functions/api/academy/drip');
+    const r = await drip(ctx('/api/academy/drip', {}));
+    expect(await r.json()).toMatchObject({ ok: true, ran: true, due: 0 });
+    const r2 = await drip(ctx('/api/academy/drip', {}));
+    expect(await r2.json()).toMatchObject({ ok: true, ran: false });
+    await config(ctx('/api/config'));
+    expect(waits.length).toBe(1);
+    await settle();
+  });
+});

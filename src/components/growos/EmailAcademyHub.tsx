@@ -73,13 +73,13 @@ export default function EmailAcademyHub() {
     }
     // Day 1 welcome e-mail (Pages Function /functions/v1/send-academy-email); the lesson is in the app either way.
     supabase.functions.invoke('send-academy-email', {
-      body: { email: trimmed.toLowerCase(), name: userName || 'Grower', archetypeId: archetype?.id || 'evolver', archetypeName: archetype?.name || 'The Evolver', primaryGoal: primaryGoal || 'mindset' },
+      body: { email: trimmed.toLowerCase(), name: userName || 'Grower', archetypeId: archetype?.id || 'evolver', archetypeName: archetype?.name || 'The Evolver', primaryGoal: primaryGoal || 'mindset', tzOffset: new Date().getTimezoneOffset() },
     }).catch((err) => console.warn('GrowOS Academy delivery failed:', err));
 
     setUserEmail(trimmed.toLowerCase());
     setSubscribedToAcademy(true);
     setIsSubscribing(false);
-    toast.success('You joined the Growth Academy. Day 1 is open below.');
+    toast.success('You joined the Growth Academy. Day 1 is open below, and lessons arrive by e-mail each morning.');
   };
 
   // Get active email object
@@ -188,7 +188,7 @@ export default function EmailAcademyHub() {
           <div>
             <h2 className="text-2xl font-heading font-bold text-foreground">Activate Your Academy</h2>
             <p className="text-muted-foreground text-sm mt-2 max-w-sm mx-auto leading-relaxed">
-              A short 7-day course written for your <strong className="text-foreground">{archetype?.name || 'archetype'}</strong> Growth DNA: one lesson a day, in the app, plus a welcome e-mail.
+              A short 7-day course written for your <strong className="text-foreground">{archetype?.name || 'archetype'}</strong> Growth DNA: one lesson a day by e-mail each morning, also readable here in the app. Unsubscribe any time.
             </p>
           </div>
 
@@ -286,7 +286,7 @@ export default function EmailAcademyHub() {
                   <div>
                     <h3 className="font-heading font-bold text-foreground">Day {selectedDay} opens {new Date(unlockTime(selectedDay)).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</h3>
                     <p className="text-muted-foreground text-xs max-w-[240px] mx-auto mt-1">
-                      One lesson a day works better than seven at once. Come back then to read it here.
+                      One lesson a day works better than seven at once. It arrives by e-mail that morning, and opens here too.
                     </p>
                   </div>
                 </div>

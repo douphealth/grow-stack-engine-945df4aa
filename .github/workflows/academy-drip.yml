@@ -1,0 +1,27 @@
+name: Academy e-mail drip
+# Hourly trigger for the Growth Academy lessons (days 2-7). The endpoint only sends lessons that are due,
+# each once, so it needs no secret. GET /api/config also triggers it as a fallback when the app is used.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: academy-drip
+  cancel-in-progress: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send due lessons
+        run: |
+          set -euo pipefail
+          out=$(curl -sS --retry 3 --retry-delay 20 --retry-all-errors --max-time 60 -X POST \
+            -H 'user-agent: growos-academy-cron/1 (+https://github.com/douphealth/grow-stack-engine-945df4aa)' \
+            -w '\n%{http_code}' https://grow-plan.gearuptogrow.com/api/academy/drip)
+          code=$(tail -n1 <<<"$out"); body=$(head -n -1 <<<"$out")
+          echo "HTTP $code $body"
+          [ "$code" = 200 ]
+          # Fail the run (so GitHub e-mails the owner) when sends fail.
+          ! grep -q '"failed":[1-9]' <<<"$body"
