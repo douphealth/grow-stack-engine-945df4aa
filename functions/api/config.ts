@@ -1,11 +1,21 @@
 /** GET /api/config → which purchase features this deployment can actually deliver. */
 import type { Ctx } from '../../server/env';
-import { json } from '../../server/http';
+import { appOrigin, json } from '../../server/http';
 import { addonAvailability } from '../../server/addons';
-import { mailConfigured } from '../../server/mail';
+import { mailConfigured, sendAcademyLesson } from '../../server/mail';
+import { ensureSchema } from '../../server/db';
+import { runDrip } from '../../server/academy';
 
-export const onRequestGet = async ({ env }: Ctx) => {
+export const onRequestGet = async ({ request, env, waitUntil }: Ctx) => {
   const licensing = Boolean(env.DB && env.LICENSE_SECRET);
+  // Fallback trigger for the Academy drip if the hourly cron is late; throttled to one run per 9 minutes.
+  if (env.DB && mailConfigured(env)) {
+    const db = env.DB;
+    const origin = appOrigin(env, request);
+    waitUntil(ensureSchema(db)
+      .then(() => runDrip(db, origin, (to, lesson, unsub) => sendAcademyLesson(env, to, origin, lesson, unsub), { limit: 20 }))
+      .catch(() => undefined));
+  }
   return json(
     {
       licensing,

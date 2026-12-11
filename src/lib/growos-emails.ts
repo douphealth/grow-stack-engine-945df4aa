@@ -118,7 +118,7 @@ Today, we are going to start with **The 90-Second Gratitude Pulse**.
 3. Feel the physical sensation of appreciation in your chest for 10 seconds.
 
 ### 🔬 THE SCIENCE
-Gratitude is not just a feel-good phrase. It triggers the immediate release of **dopamine and serotonin** in the brain, resetting your baseline mood and reducing cortisol (stress hormone) levels by up to 23% in under two minutes.
+Gratitude is more than a feel-good phrase. Studies of short, regular gratitude practices link them to **better mood and lower reported stress**, and the practice takes under two minutes.
 
 ### 🎯 YOUR GROWOS CHALLENGE
 Open your GrowOS app, run your morning **Gratitude Pulse** stack, and lock in your Day 1 streak!`
@@ -169,7 +169,7 @@ For example:
 * *"After I close my laptop to end work, I will run the Stress Release stack (2 mins)."*
 
 ### 🔬 THE SCIENCE
-By anchoring a new habit to an existing one, you piggyback on a pre-existing, strong neural pathway in your brain. This requires up to 80% less prefrontal cortex activity, making consistency automatic.
+By anchoring a new habit to an existing one, you piggyback on a pre-existing, strong neural pathway in your brain. The existing routine acts as the cue, so the new habit needs less willpower to start.
 
 ### 🎯 YOUR GROWOS CHALLENGE
 Choose your stack, open your dashboard, and write it in your Journal Screen so you commit to it tomorrow morning.`
@@ -193,7 +193,7 @@ Try this **90-Second Physiological Shift**:
 3. Smile for 5 seconds (yes, even if it feels forced!).
 
 ### 🔬 THE SCIENCE
-The 'double-inhale' (known as the **physiological sigh**) immediately inflates collapsed alveoli in your lungs, dumps carbon dioxide from your blood, and lowers your heart rate in under 10 seconds, signaling safety to your brain.
+The 'double-inhale' (known as the **physiological sigh**) immediately inflates collapsed alveoli in your lungs, dumps carbon dioxide from your blood, and slows your heart rate within a few breaths, signaling safety to your brain.
 
 ### 🎯 YOUR GROWOS CHALLENGE
 Complete a **State Check-In** in the app now, run this physiological shift, and log your post-shift energy score.`
@@ -241,7 +241,7 @@ Today, open the **Analytics** tab in GrowOS and review:
 3. Your **Daily Streak** counter.
 
 ### 🔬 THE SCIENCE
-Reviewing tracking charts creates a positive neurological feedback loop. Seeing visual progress stimulates the striatum (the brain's reward center), reinforcing the habit loop and increasing long-term adherence by 3x.
+Reviewing tracking charts creates a positive neurological feedback loop. Seeing visual progress stimulates the striatum (the brain's reward center), reinforcing the habit loop and making it easier to keep going.
 
 ### 🎯 YOUR GROWOS CHALLENGE
 Open the **Analytics Screen** in the app, audit your lowest scoring dimension, and select a protocol to build it up.`

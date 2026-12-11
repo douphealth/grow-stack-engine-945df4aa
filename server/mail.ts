@@ -1,11 +1,13 @@
 import { ADDONS, SUPPORT_URL, type Entitlement } from '../shared/catalog';
 import type { Env } from './env';
+import { cleanName, esc, type Lesson } from './academy';
 
 export const mailConfigured = (env: Env) => Boolean(env.BREVO_API_KEY);
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-async function send(env: Env, to: string, subject: string, html: string, text: string, fromName = 'GrowOS by Gear Up to Grow'): Promise<boolean> {
+async function send(
+  env: Env, to: string, subject: string, html: string, text: string, fromName = 'GrowOS by Gear Up to Grow',
+  extra: { headers?: Record<string, string>; tag?: string } = {},
+): Promise<boolean> {
   if (!env.BREVO_API_KEY) return false;
   const base = (env.MAIL_API_BASE || 'https://api.brevo.com').replace(/\/$/, '');
   const res = await fetch(`${base}/v3/smtp/email`, {
@@ -17,10 +19,26 @@ async function send(env: Env, to: string, subject: string, html: string, text: s
       subject,
       htmlContent: html,
       textContent: text,
-      tags: ['growos-transactional'],
+      tags: [extra.tag || 'growos-transactional'],
+      ...(extra.headers ? { headers: extra.headers } : {}),
     }),
   });
   return res.ok;
+}
+
+/** RFC 8058 one-click unsubscribe headers (Gmail/Yahoo bulk-sender rules). */
+const unsubHeaders = (url: string) => ({ 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
+
+/** Academy layout: hidden preheader, content, "Open GrowOS" button, why-you-get-this + unsubscribe footer. */
+function academyWrap(body: string, opts: { preheader: string; app: string; unsubUrl: string; lessonLine: string }): string {
+  return `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(opts.preheader)}</div>` +
+    `<div style="background:#f4f6f8;padding:24px 12px"><div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e3e8ee;border-radius:14px;padding:28px 24px;color:#0b1220;line-height:1.55">` +
+    `<p style="margin:0 0 18px;font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#0b1220">🌱 GrowOS Academy</p>` +
+    body +
+    `<p style="margin:26px 0 8px"><a href="${esc(opts.app)}" style="display:inline-block;background:#d6ff4b;color:#0b1220;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700">Open GrowOS</a></p>` +
+    `<p style="font-size:13px;color:#4b5563;margin:22px 0 0;border-top:1px solid #e3e8ee;padding-top:14px">${esc(opts.lessonLine)} You get these because you joined the Growth Academy in GrowOS by <a href="https://gearuptogrow.com/" style="color:#4b5563">Gear Up to Grow</a>. ` +
+    `<a href="${esc(opts.unsubUrl)}" style="color:#4b5563">Unsubscribe from Academy e-mails</a> · <a href="${SUPPORT_URL}" style="color:#4b5563">Contact</a></p>` +
+    `</div></div>`;
 }
 
 const wrap = (body: string) =>
@@ -73,22 +91,32 @@ const ARCHETYPE_TRAITS: Record<string, { title: string; strengths: string; growt
 };
 
 /** Day 1 of the Growth Academy: the archetype blueprint. Everything user-supplied is escaped. */
-export function sendAcademyWelcome(env: Env, to: string, origin: string, p: { name?: string; archetypeId?: string }): Promise<boolean> {
+export function sendAcademyWelcome(env: Env, to: string, origin: string, p: { name?: string; archetypeId?: string }, unsubUrl: string): Promise<boolean> {
   const id = p.archetypeId && ARCHETYPE_TRAITS[p.archetypeId] ? p.archetypeId : 'evolver';
   const t = ARCHETYPE_TRAITS[id];
   const archetypeName = `The ${id === 'flow-seeker' ? 'Flow Seeker' : id.charAt(0).toUpperCase() + id.slice(1)}`;
-  const name = esc((p.name || 'Grower').trim().slice(0, 40) || 'Grower');
+  const plainName = cleanName(p.name);
+  const name = esc(plainName);
   const app = `${origin}/`;
-  const html = wrap(
+  const html = academyWrap(
     `<p style="font-size:34px;margin:0">${t.emoji}</p>` +
-    `<h1 style="font-size:22px;margin:8px 0 4px">${esc(archetypeName)}: ${esc(t.title)}</h1>` +
+    `<h1 style="font-size:22px;margin:8px 0 12px">${esc(archetypeName)}: ${esc(t.title)}</h1>` +
     `<p>Hi ${name},</p>` +
-    `<p>Here is your Growth DNA blueprint. For the next 7 days, a short lesson written for your archetype opens each day in the <b>Academy</b> tab of GrowOS.</p>` +
-    `<p><b>Your strengths:</b> ${esc(t.strengths)}<br><b>Where to grow:</b> ${esc(t.growth)}</p>` +
-    `<p><a href="${app}" style="display:inline-block;background:#d6ff4b;color:#0b1220;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:700">Open GrowOS</a></p>` +
-    `<p style="font-size:13px;color:#5d6779">You get this because you joined the Growth Academy in GrowOS. Don't want Academy e-mails? Reply "unsubscribe" and we will remove you.</p>`,
+    `<p>Here is your Growth DNA blueprint. For the next 6 days, a short lesson written for your archetype arrives by e-mail each morning, and it opens in the <b>Academy</b> tab of GrowOS too.</p>` +
+    `<p><b>Your strengths:</b> ${esc(t.strengths)}<br><b>Where to grow:</b> ${esc(t.growth)}</p>`,
+    { preheader: `Your Growth DNA: ${archetypeName}, ${t.title}. Lesson 2 arrives tomorrow morning.`, app, unsubUrl, lessonLine: 'Lesson 1 of 7.' },
   );
-  const text = `Hi ${p.name || 'Grower'},\n\nYour Growth DNA: ${archetypeName} (${t.title}).\nStrengths: ${t.strengths}\nWhere to grow: ${t.growth}\n\n` +
-    `A short lesson opens each day for 7 days in the Academy tab: ${app}\n\nDon't want Academy e-mails? Reply "unsubscribe".\nSupport: ${SUPPORT_URL}\n`;
-  return send(env, to, `${t.emoji} Your ${archetypeName.replace(/^The\s+/i, '')} Growth Blueprint`, html, text, 'GrowOS Academy');
+  const text = `Hi ${plainName},\n\nYour Growth DNA: ${archetypeName} (${t.title}).\nStrengths: ${t.strengths}\nWhere to grow: ${t.growth}\n\n` +
+    `For the next 6 days a short lesson arrives each morning, and opens in the Academy tab: ${app}\n\n` +
+    `Lesson 1 of 7. Unsubscribe from Academy e-mails: ${unsubUrl}\nContact: ${SUPPORT_URL}\n`;
+  return send(env, to, `${t.emoji} Your ${archetypeName.replace(/^The\s+/i, '')} Growth Blueprint`, html, text, 'GrowOS Academy',
+    { headers: unsubHeaders(unsubUrl), tag: 'growos-academy' });
+}
+
+/** Days 2-7 (rendered by academy.ts renderLesson). */
+export function sendAcademyLesson(env: Env, to: string, origin: string, lesson: Lesson, unsubUrl: string): Promise<boolean> {
+  const app = `${origin}/`;
+  const html = academyWrap(lesson.html, { preheader: lesson.preheader, app, unsubUrl, lessonLine: `Lesson ${lesson.day} of 7.` });
+  const text = `${lesson.text}\n\nOpen GrowOS: ${app}\n\nLesson ${lesson.day} of 7. Unsubscribe from Academy e-mails: ${unsubUrl}\nContact: ${SUPPORT_URL}\n`;
+  return send(env, to, lesson.subject, html, text, 'GrowOS Academy', { headers: unsubHeaders(unsubUrl), tag: 'growos-academy' });
 }

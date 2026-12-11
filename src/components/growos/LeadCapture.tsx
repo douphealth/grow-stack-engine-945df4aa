@@ -39,6 +39,7 @@ export default function LeadCapture() {
         archetypeId: archetype?.id || 'evolver',
         archetypeName: archetype?.name || 'The Evolver',
         primaryGoal: primaryGoal || 'mindset',
+        tzOffset: new Date().getTimezoneOffset(),
       },
     });
     if (functionError) throw functionError;
