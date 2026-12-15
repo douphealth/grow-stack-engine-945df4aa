@@ -64,7 +64,7 @@ export async function generateShareCard(data: ShareCardData): Promise<Blob> {
   roundRect(ctx, 380, 120, 320, 50, 25);
   ctx.fill();
   ctx.fillStyle = '#94a3b8';
-  ctx.font = '500 22px Inter, sans-serif';
+  ctx.font = '500 22px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('YOUR GROWTH DNA', 540, 152);
 
@@ -100,7 +100,7 @@ export async function generateShareCard(data: ShareCardData): Promise<Blob> {
 
   // Description
   ctx.fillStyle = '#94a3b8';
-  ctx.font = '400 28px Inter, sans-serif';
+  ctx.font = '400 28px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   ctx.textAlign = 'center';
   wrapText(ctx, data.archetype.description, 540, 730, 700, 40);
 
@@ -118,7 +118,7 @@ export async function generateShareCard(data: ShareCardData): Promise<Blob> {
   ctx.textAlign = 'left';
   ctx.fillText('STRENGTHS', 120, boxY + 45);
   ctx.fillStyle = '#cbd5e1';
-  ctx.font = '400 26px Inter, sans-serif';
+  ctx.font = '400 26px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   data.archetype.strengths.forEach((s, i) => {
     ctx.fillStyle = color1;
     ctx.beginPath();
@@ -138,7 +138,7 @@ export async function generateShareCard(data: ShareCardData): Promise<Blob> {
     ctx.arc(610, boxY + 90 + i * 50, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#cbd5e1';
-    ctx.font = '400 26px Inter, sans-serif';
+    ctx.font = '400 26px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
     ctx.fillText(g, 630, boxY + 97 + i * 50);
   });
 
@@ -154,21 +154,21 @@ export async function generateShareCard(data: ShareCardData): Promise<Blob> {
     ctx.font = 'bold 36px Space Grotesk, sans-serif';
     ctx.fillText(String(data.growthScore), 310, statY + 55);
     ctx.fillStyle = '#64748b';
-    ctx.font = '400 20px Inter, sans-serif';
+    ctx.font = '400 20px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
     ctx.fillText('Growth Score', 310, statY + 82);
 
     ctx.fillStyle = '#fbbf24';
     ctx.font = 'bold 36px Space Grotesk, sans-serif';
     ctx.fillText(`${data.streak || 0}🔥`, 770, statY + 55);
     ctx.fillStyle = '#64748b';
-    ctx.font = '400 20px Inter, sans-serif';
+    ctx.font = '400 20px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
     ctx.fillText('Day Streak', 770, statY + 82);
   }
 
   // Username
   ctx.textAlign = 'center';
   ctx.fillStyle = '#e2e8f0';
-  ctx.font = '500 32px Inter, sans-serif';
+  ctx.font = '500 32px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   ctx.fillText(`${data.userName}'s Growth DNA`, 540, 1560);
 
   // CTA
@@ -184,7 +184,7 @@ export async function generateShareCard(data: ShareCardData): Promise<Blob> {
 
   // GrowOS branding
   ctx.fillStyle = '#475569';
-  ctx.font = '400 22px Inter, sans-serif';
+  ctx.font = '400 22px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   ctx.fillText('⚡ GrowOS — Your Personal Growth Operating System', 540, 1770);
 
   return new Promise((resolve) => {
@@ -229,7 +229,7 @@ export async function generateStreakCard(
   ctx.fillText('DAY STREAK', 540, 600);
 
   ctx.fillStyle = '#94a3b8';
-  ctx.font = '400 32px Inter, sans-serif';
+  ctx.font = '400 32px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   ctx.fillText(`${userName} • Growth Score: ${growthScore}`, 540, 700);
 
   ctx.fillStyle = '#10b981';
@@ -240,7 +240,7 @@ export async function generateStreakCard(
   ctx.fillText('Join me → gearuptogrow.com', 540, 840);
 
   ctx.fillStyle = '#475569';
-  ctx.font = '400 20px Inter, sans-serif';
+  ctx.font = '400 20px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   ctx.fillText('⚡ GrowOS', 540, 980);
 
   return new Promise((resolve) => {
