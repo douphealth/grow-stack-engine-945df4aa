@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { useGrowOS } from '@/lib/growos-context';
 import { Sparkles, ArrowRight } from 'lucide-react';
@@ -15,7 +14,9 @@ export default function WelcomeScreen() {
         <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full bg-accent/5 blur-3xl" />
       </div>
 
-      {/* No entrance animation on the hero: it is the LCP element and must paint at once. */}
+      {/* The hero and tagline paint at once (the tagline is the LCP element; index.html has the same
+          markup as a static first paint). Only the cards and the form fade in, with CSS, so this screen
+          needs no animation library. Keep index.html's #root markup in sync with this file. */}
       <div className="relative z-10 text-center max-w-md w-full">
         {/* Logo */}
         <div className="mb-8">
@@ -32,30 +33,11 @@ export default function WelcomeScreen() {
         </div>
 
         {/* Tagline */}
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-          className="text-xl font-heading text-foreground/90 mb-2"
-        >
-          10 minutes. Every dimension of your life.
-        </motion.p>
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.6 }}
-          className="text-lg font-heading text-accent font-semibold mb-10"
-        >
-          Stacked.
-        </motion.p>
+        <p className="text-xl font-heading text-foreground/90 mb-2">10 minutes. Every dimension of your life.</p>
+        <p className="text-lg font-heading text-accent font-semibold mb-10">Stacked.</p>
 
         {/* Features */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.7 }}
-          className="grid grid-cols-3 gap-3 mb-10"
-        >
+        <div className="grid grid-cols-3 gap-3 mb-10 animate-in fade-in slide-in-from-bottom-4 duration-300">
           {[
             { emoji: '🧠', label: 'Adapts to you' },
             { emoji: '⚡', label: 'Micro-Actions' },
@@ -66,15 +48,10 @@ export default function WelcomeScreen() {
               <p className="text-xs text-muted-foreground mt-1">{f.label}</p>
             </div>
           ))}
-        </motion.div>
+        </div>
 
         {/* Name Input */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.9 }}
-          className="space-y-4"
-        >
+        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
           <input
             type="text"
             placeholder="What's your name?"
@@ -96,7 +73,7 @@ export default function WelcomeScreen() {
           <p className="text-xs text-muted-foreground">
             Powered by <a href="https://gearuptogrow.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">gearuptogrow.com</a>
           </p>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

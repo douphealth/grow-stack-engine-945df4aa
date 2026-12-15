@@ -8,6 +8,30 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" /></noscript>
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // After a deploy, a browser can still hold the previous index.html for up to an hour (the domain's
+      // Worker caches HTML), and that page points at JS/CSS files the new deploy no longer has. If one of
+      // our /assets/ files fails to load, reload once from a fresh URL instead of showing a blank page.
+      (function () {
+        var KEY = 'growos-asset-reload';
+        function recover() {
+          if (navigator.onLine === false) return;
+          try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, '1'); } catch (e) { return; }
+          var u = new URL(location.href); u.searchParams.set('v', String(Date.now())); location.replace(u.toString());
+        }
+        addEventListener('error', function (e) {
+          var t = e.target; var src = t && (t.src || t.href);
+          if (src && /\/assets\//.test(src) && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) recover();
+        }, true);
+        addEventListener('vite:preloadError', function (e) { e.preventDefault(); recover(); });
+        addEventListener('load', function () {
+          setTimeout(function () { try { sessionStorage.removeItem(KEY); } catch (e) {} }, 10000);
+          if (/[?&]v=\d+/.test(location.search)) { var u = new URL(location.href); u.searchParams.delete('v'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
+        });
+      })();
+    </script>
     <title>GrowOS — Your Personal Growth Operating System</title>
     <meta name="description" content="A guided growth self-assessment and practical daily planning tool from Gear Up to Grow.">
     <meta name="author" content="Gear Up to Grow" />
@@ -25,14 +49,23 @@
 </head>
   <body>
     <div id="root">
-      <!-- Static first paint and no-JS content; React replaces it on mount. Keep in sync with WelcomeScreen. -->
-      <main class="min-h-screen flex flex-col items-center justify-center px-6 text-center">
-        <img src="/logo-160.webp" alt="GearUpToGrow logo" width="80" height="80" fetchpriority="high" class="w-20 h-20 rounded-2xl mb-4 object-contain bg-white shadow-lg" />
-        <h1 class="text-4xl font-heading font-bold gradient-text">GrowOS</h1>
-        <p class="text-muted-foreground mt-1 text-sm tracking-wider uppercase">Your Personal Growth Operating System</p>
-        <p class="text-xl font-heading text-foreground/90 mt-8 mb-2">A free growth self-assessment and daily planning tool from Gear Up to Grow.</p>
-        <noscript><p class="text-muted-foreground mt-4">GrowOS needs JavaScript. Read the guides at <a class="text-primary underline" href="https://gearuptogrow.com/">gearuptogrow.com</a>.</p></noscript>
-      </main>
+      <!-- Static first paint, the same markup and sizes as WelcomeScreen (keep in sync), so the page is
+           readable before the JavaScript runs and React's render does not count as a later LCP. -->
+      <div class="min-h-screen flex flex-col items-center justify-center px-6 relative overflow-hidden">
+        <div class="relative z-10 text-center max-w-md w-full">
+          <div class="mb-8">
+            <img src="/logo-160.webp" alt="GearUpToGrow logo" width="80" height="80" fetchpriority="high" class="inline-flex items-center justify-center w-20 h-20 rounded-2xl mb-4 object-contain bg-white shadow-lg" />
+            <h1 class="text-4xl font-heading font-bold gradient-text">GrowOS</h1>
+            <p class="text-muted-foreground mt-1 text-sm tracking-wider uppercase">Your Personal Growth Operating System</p>
+          </div>
+          <p class="text-xl font-heading text-foreground/90 mb-2">10 minutes. Every dimension of your life.</p>
+          <p class="text-lg font-heading text-accent font-semibold mb-10">Stacked.</p>
+          <p class="sr-only">A free growth self-assessment and daily planning tool from Gear Up to Grow.</p>
+          <div class="mb-10" style="height:78px" aria-hidden="true"></div>
+          <div style="height:170px" aria-hidden="true"></div>
+          <noscript><p class="text-muted-foreground mt-4">GrowOS needs JavaScript. Read the guides at <a class="text-primary underline" href="https://gearuptogrow.com/">gearuptogrow.com</a>.</p></noscript>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
     <script type="application/ld+json">
