@@ -1,28 +1,18 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { GrowOSProvider } from "@/lib/growos-context";
 import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
-const queryClient = new QueryClient();
+// One screen-based app at "/": no router, query client or tooltip provider (none were used),
+// which keeps ~70 KB of JavaScript out of the first load. Unknown paths get Pages' 404.html;
+// this fallback only shows if the app is ever served at another path.
+const isAppPath = (p: string) => p === "/" || p === "/index.html";
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Sonner />
-      <GrowOSProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </GrowOSProvider>
-    </TooltipProvider>
-  </QueryClientProvider>
+  <>
+    <Sonner />
+    <GrowOSProvider>{isAppPath(window.location.pathname) ? <Index /> : <NotFound />}</GrowOSProvider>
+  </>
 );
 
 export default App;
