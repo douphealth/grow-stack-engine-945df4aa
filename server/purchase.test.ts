@@ -31,7 +31,9 @@ const session = (over: Partial<CheckoutSession> = {}): CheckoutSession => ({
 
 let env: Env;
 let sessions: Record<string, CheckoutSession>;
-let mails: { to: string; subject: string; html: string }[];
+let mails: { to: string; subject: string; html: string; scheduledAt?: string; batchId?: string }[];
+let cancels: string[];
+let schedFail: boolean;
 let waits: Promise<unknown>[];
 
 function ctx(path: string, body?: unknown, init: RequestInit = {}, params: Record<string, string> = {}): Ctx {
@@ -49,6 +51,8 @@ beforeEach(() => {
   _resetSchemaCacheForTests();
   sessions = {};
   mails = [];
+  cancels = [];
+  schedFail = false;
   waits = [];
   env = {
     DB: createD1(), LICENSE_SECRET: SECRET, STRIPE_SECRET_KEY: 'rk_test_fake', STRIPE_WEBHOOK_SECRET: WHSEC,
@@ -57,9 +61,11 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     if (url.host === 'mail.test') {
+      if (init?.method === 'DELETE') { cancels.push(decodeURIComponent(url.pathname.split('/').pop()!)); return new Response(null, { status: 204 }); }
       const b = JSON.parse(String(init?.body));
-      mails.push({ to: b.to[0].email, subject: b.subject, html: b.htmlContent });
-      return new Response('{"messageId":"m"}', { status: 201 });
+      if (b.scheduledAt && schedFail) return new Response('{"code":"permission_denied"}', { status: 400 });
+      mails.push({ to: b.to[0].email, subject: b.subject, html: b.htmlContent, scheduledAt: b.scheduledAt, batchId: b.batchId });
+      return new Response('{"messageId":"m"}', { status: b.scheduledAt ? 202 : 201 });
     }
     if (url.host === 'stripe.test') {
       expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer rk_test_fake');
@@ -359,45 +365,60 @@ describe('academy drip (days 2-7)', () => {
     expect(sent[0].headers).toEqual({ 'List-Unsubscribe': `<${ORIGIN}/api/academy/unsubscribe?u=${r.uid}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
   });
 
-  it('sends each lesson once, at 08:00 local, one per day, then stops after day 7', async () => {
+  it('schedules lessons ahead so they arrive at 08:00 local even with a once-a-day cron', async () => {
     await join();
     const { runDrip } = await import('./academy');
     const { sendAcademyLesson } = await import('./mail');
-    const run = (t: number) => runDrip(env.DB!, ORIGIN, (to, l, u) => sendAcademyLesson(env, to, ORIGIN, l, u), { now: t });
-    expect((await run(Date.UTC(2026, 11, 13, 5, 0))).sent).toBe(0); // 07:00 local: not yet
-    expect((await run(Date.UTC(2026, 11, 13, 6, 5))).sent).toBe(1); // 08:05 local: Day 2
-    expect((await run(Date.UTC(2026, 11, 13, 6, 20))).sent).toBe(0); // throttled
-    expect((await run(Date.UTC(2026, 11, 13, 9, 0))).sent).toBe(0); // ran, nothing due
-    expect(lessonMails()).toHaveLength(1);
-    const m = lessonMails()[0];
-    expect(m.subject).toBe('The hidden trap holding Drivers back...');
-    expect(m.html).toContain('Lesson 2 of 7');
-    expect(m.html).toContain('For <strong>Drivers</strong>');
-    expect(m.html).not.toMatch(/\{[a-z_]+\}|\*\*/);
-    for (let d = 3; d <= 7; d++) await run(Date.UTC(2026, 11, 11 + d, 6, 5));
-    expect(lessonMails().map((x) => /Lesson (\d) of 7/.exec(x.html)![1])).toEqual(['2', '3', '4', '5', '6', '7']);
-    expect(lessonMails()[1].html).toContain('Reduce Stress'); // goal label in Day 3
-    expect(row('ann@example.com')).toMatchObject({ last_day: 7, next_due: 0 });
+    const run = (t: number) => runDrip(env.DB!, ORIGIN, (to, l, u, o) => sendAcademyLesson(env, to, ORIGIN, l, u, o), { now: t });
+    // Cron at 05:00 UTC on 13 Dec: lessons 2 and 3 (due within 48 h) are handed to Brevo with scheduledAt.
+    expect(await run(Date.UTC(2026, 11, 13, 5, 0))).toMatchObject({ ran: true, sent: 0, scheduled: 2, failed: 0 });
+    expect((await run(Date.UTC(2026, 11, 13, 5, 5))).ran).toBe(false); // throttled
+    expect(await run(Date.UTC(2026, 11, 14, 20, 0))).toMatchObject({ scheduled: 2 }); // lessons 4, 5
+    expect(await run(Date.UTC(2026, 11, 16, 10, 0))).toMatchObject({ scheduled: 2 }); // lessons 6, 7
     expect((await run(Date.UTC(2026, 11, 20, 6, 5))).due).toBe(0);
+    const lm = lessonMails();
+    expect(lm.map((x) => /Lesson (\d) of 7/.exec(x.html)![1])).toEqual(['2', '3', '4', '5', '6', '7']);
+    // 08:00 Athens = 06:00 UTC, one per day.
+    expect(lm.map((x) => x.scheduledAt)).toEqual([13, 14, 15, 16, 17, 18].map((d) => new Date(Date.UTC(2026, 11, d, 6, 0)).toISOString()));
+    for (const x of lm) expect(x.batchId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(new Set(lm.map((x) => x.batchId)).size).toBe(6);
+    expect(lm[0].subject).toBe('The hidden trap holding Drivers back...');
+    expect(lm[0].html).toContain('For <strong>Drivers</strong>');
+    expect(lm[0].html).not.toMatch(/\{[a-z_]+\}|\*\*/);
+    expect(lm[1].html).toContain('Reduce Stress'); // goal label in Day 3
+    expect(row('ann@example.com')).toMatchObject({ last_day: 7, next_due: 0 });
+    // The last run (20 Dec) dropped bookkeeping older than 7 days: lesson 2's row (13 Dec).
+    expect(db().prepare('SELECT COUNT(*) n FROM academy_scheduled').get()).toMatchObject({ n: 5 });
   });
 
-  it('after an outage sends only one lesson per 20 h, and retries failed sends', async () => {
+  it('sends when due if Brevo refuses to schedule; retries failed sends; keeps 08:00 after an outage', async () => {
     await join();
     const { runDrip } = await import('./academy');
     const { sendAcademyLesson } = await import('./mail');
-    let fail = true;
-    const run = (t: number) => runDrip(env.DB!, ORIGIN, async (to, l, u) => (fail ? false : sendAcademyLesson(env, to, ORIGIN, l, u)), { now: t, force: true });
-    expect(await run(Date.UTC(2026, 11, 13, 6, 5))).toMatchObject({ sent: 0, failed: 1 });
-    expect(row('ann@example.com')).toMatchObject({ last_day: 1, fails: 1 });
-    fail = false;
-    expect((await run(Date.UTC(2026, 11, 16, 6, 5))).sent).toBe(1); // 3 days late: Day 2 only
-    expect((await run(Date.UTC(2026, 11, 16, 12, 0))).sent).toBe(0);
-    expect((await run(Date.UTC(2026, 11, 17, 1, 0))).sent).toBe(0); // 19 h later: still waits
-    expect((await run(Date.UTC(2026, 11, 17, 6, 10))).sent).toBe(1); // Day 3
+    let down = false;
+    schedFail = true;
+    const run = (t: number) => runDrip(env.DB!, ORIGIN, async (to, l, u, o) => (down ? false : sendAcademyLesson(env, to, ORIGIN, l, u, o)), { now: t, force: true });
+    expect(await run(Date.UTC(2026, 11, 13, 5, 0))).toMatchObject({ scheduled: 0, failed: 1 });
+    expect(row('ann@example.com')).toMatchObject({ last_day: 1, fails: 0, next_due: Date.UTC(2026, 11, 13, 6, 0) });
+    // Scheduling paused for 24 h: the lesson goes out when due, without scheduledAt.
+    expect(await run(Date.UTC(2026, 11, 13, 6, 5))).toMatchObject({ sent: 1, scheduled: 0 });
+    expect(lessonMails()[0].scheduledAt).toBeUndefined();
+    down = true;
+    expect(await run(Date.UTC(2026, 11, 14, 6, 5))).toMatchObject({ sent: 0, failed: 1 }); // lesson 3 fails
+    expect(row('ann@example.com')).toMatchObject({ last_day: 2, fails: 1 });
+    down = false; schedFail = false;
+    // Two days late: lesson 3 now, then lesson 4 at the next 08:00 local at least 20 h later.
+    expect(await run(Date.UTC(2026, 11, 16, 6, 5))).toMatchObject({ sent: 1, scheduled: 2 });
+    expect(lessonMails().slice(1).map((x) => x.scheduledAt)).toEqual([undefined, new Date(Date.UTC(2026, 11, 17, 6, 0)).toISOString(), new Date(Date.UTC(2026, 11, 18, 6, 0)).toISOString()]);
   });
 
   it('unsubscribe: GET asks, POST (incl. one-click) stops the drip; rejoining restarts it', async () => {
     await join();
+    const { runDrip } = await import('./academy');
+    const { sendAcademyLesson } = await import('./mail');
+    await runDrip(env.DB!, ORIGIN, (to, l, u, o) => sendAcademyLesson(env, to, ORIGIN, l, u, o), { now: Date.UTC(2026, 11, 13, 5, 0) });
+    const held = lessonMails().map((x) => x.batchId);
+    expect(held).toHaveLength(2);
     const { onRequestGet, onRequestPost } = await import('../functions/api/academy/unsubscribe');
     const uid = row('ann@example.com').uid as string;
     const g = await onRequestGet(ctx(`/api/academy/unsubscribe?u=${uid}`));
@@ -405,12 +426,15 @@ describe('academy drip (days 2-7)', () => {
     expect(await g.text()).toContain('<form method="post"');
     expect(row('ann@example.com').unsub).toBe(0);
     expect((await onRequestGet(ctx('/api/academy/unsubscribe?u=bad'))).status).toBe(404);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.UTC(2026, 11, 13, 5, 10)); // lessons 2 and 3 still held by Brevo
     const p = await onRequestPost(ctx(`/api/academy/unsubscribe?u=${uid}`, 'List-Unsubscribe=One-Click', { headers: { 'content-type': 'application/x-www-form-urlencoded' } }));
     expect(p.status).toBe(200);
     expect(await p.text()).toContain('You are unsubscribed');
+    expect(cancels.sort()).toEqual([...held].sort()); // Brevo told to drop both held lessons
+    expect(db().prepare('SELECT COUNT(*) n FROM academy_scheduled').get()).toMatchObject({ n: 0 });
     await settle();
     expect(row('ann@example.com').unsub).toBe(1);
-    const { runDrip } = await import('./academy');
     expect((await runDrip(env.DB!, ORIGIN, async () => true, { now: Date.UTC(2026, 11, 13, 6, 5) })).due).toBe(0);
     // Joining again (explicit opt-in) a day later restarts the course.
     db().prepare('UPDATE academy_sends SET last_sent=0').run();

@@ -7,7 +7,8 @@
 import type { Ctx, Env } from '../../../server/env';
 import { notConfigured } from '../../../server/http';
 import { ensureSchema } from '../../../server/db';
-import { UID_RE, esc, unsubscribe } from '../../../server/academy';
+import { UID_RE, esc, forgetScheduled, pendingScheduled, unsubscribe } from '../../../server/academy';
+import { cancelScheduled } from '../../../server/mail';
 
 const page = (title: string, body: string, status = 200) =>
   new Response(
@@ -52,5 +53,10 @@ export const onRequestPost = async ({ request, env, waitUntil }: Ctx) => {
   const r = await unsubscribe(env.DB, uid);
   if (!r) return invalid();
   if (r.changed) waitUntil(brevoUnsubscribe(env, r.email));
+  // Cancel lessons Brevo is holding for later (also retried on a repeat click if a cancel failed).
+  const db = env.DB;
+  for (const batchId of await pendingScheduled(db, r.email)) {
+    if (await cancelScheduled(env, batchId)) await forgetScheduled(db, batchId);
+  }
   return done();
 };

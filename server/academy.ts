@@ -149,37 +149,78 @@ async function takeRunSlot(db: D1Database, now: number): Promise<boolean> {
   return changes(r) === 1;
 }
 
-export interface DripResult { ran: boolean; due: number; sent: number; failed: number; capped: boolean }
-export type LessonSender = (to: string, lesson: Lesson, unsubUrl: string) => Promise<boolean>;
+export interface DripResult { ran: boolean; due: number; sent: number; scheduled: number; failed: number; capped: boolean }
+/** sendAt/batchId are set when the lesson is due later: the mail provider holds it until then. */
+export interface SendOpts { sendAt?: number; batchId?: string }
+export type LessonSender = (to: string, lesson: Lesson, unsubUrl: string, opts?: SendOpts) => Promise<boolean>;
+
+/**
+ * Lessons due within LOOKAHEAD are handed to Brevo now with `scheduledAt` (Brevo holds them up to 72 h),
+ * so they arrive at 08:00 local even though GitHub's "hourly" cron in practice runs about once a day.
+ * Each scheduled lesson gets our own batchId (UUIDv4), stored in academy_scheduled so an unsubscribe can
+ * cancel it. If Brevo refuses to schedule, scheduling pauses for SCHEDULE_BACKOFF and lessons are sent
+ * when due, as before.
+ */
+export const LOOKAHEAD_MS = 48 * HOUR_MS;
+const SEND_NOW_MS = 2 * 60_000; // due within 2 min: send immediately
+const SCHEDULE_BACKOFF_MS = 24 * HOUR_MS;
+
+async function schedulingPaused(db: D1Database, now: number) {
+  const r = await db.prepare("SELECT v FROM app_kv WHERE k='academy_sched_off_until'").first<{ v: number }>();
+  return (r?.v ?? 0) > now;
+}
 
 export async function runDrip(db: D1Database, origin: string, sendLesson: LessonSender, opts: { now?: number; limit?: number; force?: boolean } = {}): Promise<DripResult> {
   const now = opts.now ?? Date.now();
-  const res: DripResult = { ran: false, due: 0, sent: 0, failed: 0, capped: false };
+  const res: DripResult = { ran: false, due: 0, sent: 0, scheduled: 0, failed: 0, capped: false };
   if (!opts.force && !(await takeRunSlot(db, now))) return res;
   res.ran = true;
+  let canSchedule = !(await schedulingPaused(db, now));
+  const horizon = () => now + (canSchedule ? LOOKAHEAD_MS : 0);
   const day = utcDay(now);
   const c = await db.prepare("SELECT count FROM event_counts WHERE day=? AND name='academy_drip'").bind(day).first<{ count: number }>();
   let room = DRIP_DAILY_CAP - (c?.count ?? 0);
+  await db.prepare('DELETE FROM academy_scheduled WHERE send_at < ?').bind(now - 7 * DAY_MS).run();
   const { results } = await db.prepare(
     `SELECT email,uid,name,archetype,goal,start_utc,last_day,next_due FROM academy_drip
      WHERE unsub=0 AND next_due>0 AND next_due<=? AND fails<? AND last_day<7 ORDER BY next_due LIMIT ?`,
-  ).bind(now, MAX_FAILS, opts.limit ?? 50).all<DripRow>();
+  ).bind(horizon(), MAX_FAILS, opts.limit ?? 50).all<DripRow>();
   res.due = results.length;
-  for (const r of results) {
+  const queue = [...results];
+  while (queue.length) {
+    const r = queue.shift()!;
+    if (r.next_due > horizon()) continue; // scheduling was paused during this run
     if (room <= 0) { res.capped = true; break; }
     const lessonDay = r.last_day + 1;
-    // Never two lessons within 20 h, even after an outage; finished rows get next_due 0.
-    const next = lessonDay >= 7 ? 0 : Math.max(dueAt(r.start_utc, lessonDay + 1), now + 20 * HOUR_MS);
+    const sendAt = Math.max(r.next_due, now);
+    const later = sendAt > now + SEND_NOW_MS;
+    // Next lesson at 08:00 local, at least 20 h after this one (after an outage: the next 08:00 that
+    // is far enough away). Finished rows get next_due 0.
+    let next = lessonDay >= 7 ? 0 : dueAt(r.start_utc, lessonDay + 1);
+    while (next && next < sendAt + 20 * HOUR_MS) next += DAY_MS;
     const claim = await db.prepare('UPDATE academy_drip SET last_day=?, next_due=? WHERE email=? AND last_day=? AND unsub=0')
       .bind(lessonDay, next, r.email, r.last_day).run();
     if (changes(claim) !== 1) continue; // another run took it
+    const batchId = later ? crypto.randomUUID() : undefined;
     let ok = false;
     try {
-      ok = await sendLesson(r.email, renderLesson(lessonDay, { name: r.name, archetypeId: r.archetype, goal: r.goal }), unsubscribeUrl(origin, r.uid));
+      ok = await sendLesson(r.email, renderLesson(lessonDay, { name: r.name, archetypeId: r.archetype, goal: r.goal }), unsubscribeUrl(origin, r.uid),
+        later ? { sendAt, batchId } : undefined);
     } catch { ok = false; }
     if (ok) {
-      res.sent++; room--;
+      room--;
+      if (later) {
+        res.scheduled++;
+        await db.prepare('INSERT INTO academy_scheduled (batch_id,email,day,send_at) VALUES (?,?,?,?)').bind(batchId, r.email, lessonDay, sendAt).run();
+      } else res.sent++;
       await db.prepare("INSERT INTO event_counts (day,name,count) VALUES (?,'academy_drip',1) ON CONFLICT(day,name) DO UPDATE SET count=count+1").bind(day).run();
+      if (next && next <= horizon()) queue.push({ ...r, last_day: lessonDay, next_due: next });
+    } else if (later) {
+      // Brevo refused to schedule: undo the claim without counting a failure, stop scheduling for a while.
+      res.failed++;
+      canSchedule = false;
+      await db.prepare('UPDATE academy_drip SET last_day=?, next_due=? WHERE email=?').bind(r.last_day, r.next_due, r.email).run();
+      await db.prepare("INSERT INTO app_kv (k,v) VALUES ('academy_sched_off_until',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(now + SCHEDULE_BACKOFF_MS).run();
     } else {
       res.failed++;
       await db.prepare('UPDATE academy_drip SET last_day=?, next_due=?, fails=fails+1 WHERE email=?').bind(r.last_day, now + HOUR_MS, r.email).run();
@@ -187,3 +228,10 @@ export async function runDrip(db: D1Database, origin: string, sendLesson: Lesson
   }
   return res;
 }
+
+/** Lessons Brevo still holds for this address (to cancel after an unsubscribe). */
+export async function pendingScheduled(db: D1Database, email: string, now = Date.now()): Promise<string[]> {
+  const { results } = await db.prepare('SELECT batch_id FROM academy_scheduled WHERE email=? AND send_at > ?').bind(email, now - 10 * 60_000).all<{ batch_id: string }>();
+  return results.map((x) => x.batch_id);
+}
+export const forgetScheduled = (db: D1Database, batchId: string) => db.prepare('DELETE FROM academy_scheduled WHERE batch_id=?').bind(batchId).run();

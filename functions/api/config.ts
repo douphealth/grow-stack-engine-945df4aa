@@ -13,7 +13,7 @@ export const onRequestGet = async ({ request, env, waitUntil }: Ctx) => {
     const db = env.DB;
     const origin = appOrigin(env, request);
     waitUntil(ensureSchema(db)
-      .then(() => runDrip(db, origin, (to, lesson, unsub) => sendAcademyLesson(env, to, origin, lesson, unsub), { limit: 20 }))
+      .then(() => runDrip(db, origin, (to, lesson, unsub, o) => sendAcademyLesson(env, to, origin, lesson, unsub, o), { limit: 20 }))
       .catch(() => undefined));
   }
   return json(

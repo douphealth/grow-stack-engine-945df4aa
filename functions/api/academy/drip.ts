@@ -15,6 +15,6 @@ export const onRequestPost = async ({ request, env }: Ctx) => {
   const db = env.DB;
   const origin = appOrigin(env, request);
   await ensureSchema(db);
-  const r = await runDrip(db, origin, (to, lesson, unsub) => sendAcademyLesson(env, to, origin, lesson, unsub));
+  const r = await runDrip(db, origin, (to, lesson, unsub, o) => sendAcademyLesson(env, to, origin, lesson, unsub, o));
   return json({ ok: true, ...r });
 };

@@ -1,12 +1,12 @@
 import { ADDONS, SUPPORT_URL, type Entitlement } from '../shared/catalog';
 import type { Env } from './env';
-import { cleanName, esc, type Lesson } from './academy';
+import { cleanName, esc, type Lesson, type SendOpts } from './academy';
 
 export const mailConfigured = (env: Env) => Boolean(env.BREVO_API_KEY);
 
 async function send(
   env: Env, to: string, subject: string, html: string, text: string, fromName = 'GrowOS by Gear Up to Grow',
-  extra: { headers?: Record<string, string>; tag?: string } = {},
+  extra: { headers?: Record<string, string>; tag?: string; scheduledAt?: number; batchId?: string } = {},
 ): Promise<boolean> {
   if (!env.BREVO_API_KEY) return false;
   const base = (env.MAIL_API_BASE || 'https://api.brevo.com').replace(/\/$/, '');
@@ -21,6 +21,7 @@ async function send(
       textContent: text,
       tags: [extra.tag || 'growos-transactional'],
       ...(extra.headers ? { headers: extra.headers } : {}),
+      ...(extra.scheduledAt ? { scheduledAt: new Date(extra.scheduledAt).toISOString(), batchId: extra.batchId } : {}),
     }),
   });
   return res.ok;
@@ -114,9 +115,19 @@ export function sendAcademyWelcome(env: Env, to: string, origin: string, p: { na
 }
 
 /** Days 2-7 (rendered by academy.ts renderLesson). */
-export function sendAcademyLesson(env: Env, to: string, origin: string, lesson: Lesson, unsubUrl: string): Promise<boolean> {
+export function sendAcademyLesson(env: Env, to: string, origin: string, lesson: Lesson, unsubUrl: string, opts: SendOpts = {}): Promise<boolean> {
   const app = `${origin}/`;
   const html = academyWrap(lesson.html, { preheader: lesson.preheader, app, unsubUrl, lessonLine: `Lesson ${lesson.day} of 7.` });
   const text = `${lesson.text}\n\nOpen GrowOS: ${app}\n\nLesson ${lesson.day} of 7. Unsubscribe from Academy e-mails: ${unsubUrl}\nContact: ${SUPPORT_URL}\n`;
-  return send(env, to, lesson.subject, html, text, 'GrowOS Academy', { headers: unsubHeaders(unsubUrl), tag: 'growos-academy' });
+  return send(env, to, lesson.subject, html, text, 'GrowOS Academy', { headers: unsubHeaders(unsubUrl), tag: 'growos-academy', scheduledAt: opts.sendAt, batchId: opts.batchId });
+}
+
+/** Cancel a lesson Brevo is holding (scheduledAt). True when cancelled or no longer pending. */
+export async function cancelScheduled(env: Env, batchId: string): Promise<boolean> {
+  if (!env.BREVO_API_KEY) return false;
+  const base = (env.MAIL_API_BASE || 'https://api.brevo.com').replace(/\/$/, '');
+  try {
+    const r = await fetch(`${base}/v3/smtp/email/${encodeURIComponent(batchId)}`, { method: 'DELETE', headers: { 'api-key': env.BREVO_API_KEY, accept: 'application/json' } });
+    return r.ok || r.status === 404;
+  } catch { return false; }
 }
