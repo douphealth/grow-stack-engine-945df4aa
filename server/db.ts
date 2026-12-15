@@ -40,6 +40,8 @@ const SCHEMA = [
      created_at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS academy_drip_due ON academy_drip(unsub, next_due)`,
   `CREATE TABLE IF NOT EXISTS app_kv (k TEXT PRIMARY KEY, v INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS academy_scheduled (batch_id TEXT PRIMARY KEY, email TEXT NOT NULL, day INTEGER NOT NULL, send_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS academy_scheduled_email ON academy_scheduled(email, send_at)`,
   `CREATE TABLE IF NOT EXISTS event_counts (
      day TEXT NOT NULL, name TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (day, name))`,
