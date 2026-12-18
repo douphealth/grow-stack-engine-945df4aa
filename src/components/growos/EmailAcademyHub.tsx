@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { gaEvent } from '@/lib/ga';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
 import { generatePersonalizedEmail, EMAIL_TEMPLATES } from '@/lib/growos-emails';
@@ -76,6 +77,7 @@ export default function EmailAcademyHub() {
       body: { email: trimmed.toLowerCase(), name: userName || 'Grower', archetypeId: archetype?.id || 'evolver', archetypeName: archetype?.name || 'The Evolver', primaryGoal: primaryGoal || 'mindset', tzOffset: new Date().getTimezoneOffset() },
     }).catch((err) => console.warn('GrowOS Academy delivery failed:', err));
 
+    gaEvent('generate_lead', { lead_source: 'academy' });
     setUserEmail(trimmed.toLowerCase());
     setSubscribedToAcademy(true);
     setIsSubscribing(false);
