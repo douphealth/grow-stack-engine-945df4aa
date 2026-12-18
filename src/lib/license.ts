@@ -2,6 +2,7 @@
  * Client side of the verified PRO unlock. The browser never decides that a payment happened:
  * it asks /api/license/* and stores the signed token the server returns.
  */
+import { gaEvent } from './ga';
 import { paymentLinkFor, type AddonId, type Entitlement, type FunnelEvent } from '../../shared/catalog';
 
 export const LICENSE_KEY = 'growos-license-v1';
@@ -91,6 +92,8 @@ export function track(name: FunnelEvent, opts: { oncePerDevice?: boolean } = {})
       if (seen[name]) return;
       write(TRACKED_ONCE_KEY, { ...seen, [name]: Date.now() });
     }
+    // GA4 names: checkout_reached is GA's recommended begin_checkout; the others keep a growos_ prefix.
+    gaEvent(name === 'checkout_reached' ? 'begin_checkout' : `growos_${name}`, name === 'checkout_reached' ? { currency: 'USD' } : {});
     const body = JSON.stringify({ name });
     if (navigator.sendBeacon && navigator.sendBeacon('/api/event', new Blob([body], { type: 'application/json' }))) return;
     void fetch('/api/event', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => undefined);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { gaEvent } from '@/lib/ga';
 import { motion } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
 import { supabase } from '@/integrations/supabase/client';
@@ -89,6 +90,7 @@ export default function LeadCapture() {
       }
     }
 
+    if (optIn) gaEvent('generate_lead', { lead_source: isMidQuiz ? 'quiz_mid' : 'quiz_results' });
     setUserEmail(normalizedEmail);
     setSubscribedToAcademy(optIn);
     setIsLoading(false);

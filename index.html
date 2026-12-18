@@ -32,6 +32,25 @@
         });
       })();
     </script>
+    <!-- GA4 (same property as gearuptogrow.com). Deferred like the blog's tag: first interaction or 3 s, so it never competes with first paint. -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      window.gtag = gtag;
+      gtag('js', new Date());
+      gtag('config', 'G-EFBF2HX7F7');
+      (function () {
+        var loaded = false;
+        function load() {
+          if (loaded) return; loaded = true;
+          var s = document.createElement('script');
+          s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-EFBF2HX7F7';
+          document.head.appendChild(s);
+        }
+        ['scroll', 'click', 'touchstart', 'keydown'].forEach(function (ev) { addEventListener(ev, load, { once: true, passive: true }); });
+        setTimeout(load, 3000);
+      })();
+    </script>
     <title>GrowOS — Your Personal Growth Operating System</title>
     <meta name="description" content="A guided growth self-assessment and practical daily planning tool from Gear Up to Grow.">
     <meta name="author" content="Gear Up to Grow" />
