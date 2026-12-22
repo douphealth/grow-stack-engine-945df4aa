@@ -3,19 +3,22 @@ import { useGrowOS } from '@/lib/growos-context';
 import { PROTOCOLS } from '@/lib/growos-data';
 import { ADDONS, PRO_PRICE_CENTS, SUPPORT_URL, formatUsd, totalCents, type AddonId } from '../../../shared/catalog';
 import RestorePurchase from './RestorePurchase';
-import { ChevronLeft, Check, Minus, Crown, Loader2, ExternalLink, Shield, AlertCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Minus, Crown, Loader2, ExternalLink, Shield, AlertCircle } from 'lucide-react';
 
-const FREE_PROTOCOLS = PROTOCOLS.filter((p) => !p.isPremium).length;
+const FREE = PROTOCOLS.filter((p) => !p.isPremium);
+const PREMIUM = PROTOCOLS.filter((p) => p.isPremium);
+const guidedDays = (list: typeof PROTOCOLS) => list.reduce((n, p) => n + p.days, 0);
 
 /**
- * Every row is backed by a gate in the code (ProtocolsScreen/GoalSelect: isPremium protocols,
- * StateCheckIn: evening stack). Do not add rows for features that do not exist.
+ * Every row is backed by a gate in the code (ProtocolDayScreen/GoalSelect: isPremium protocols,
+ * HomeScreen: evening stack). Do not add rows for features that do not exist.
  */
 const COMPARISON: { feature: string; free: string | boolean; pro: string | boolean }[] = [
   { feature: 'Growth DNA quiz and archetype card', free: true, pro: true },
   { feature: 'Daily check-in and adaptive morning stack', free: true, pro: true },
   { feature: 'Journal, streaks and analytics', free: true, pro: true },
-  { feature: 'Growth protocols', free: `${FREE_PROTOCOLS}`, pro: `All ${PROTOCOLS.length}` },
+  { feature: 'Growth protocols', free: `${FREE.length}`, pro: `All ${PROTOCOLS.length}` },
+  { feature: 'Guided days, one task each', free: `${guidedDays(FREE)}`, pro: `${guidedDays(PROTOCOLS)}` },
   { feature: 'Evening wind-down stack (after 6 pm)', free: false, pro: true },
 ];
 
@@ -25,7 +28,7 @@ const Cell = ({ v, pro }: { v: string | boolean; pro?: boolean }) =>
     : <span className={`text-xs font-semibold ${pro ? 'text-accent' : 'text-muted-foreground'}`}>{v}</span>;
 
 export default function UpgradeScreen() {
-  const { setScreen, isPro, licenseSource, purchaseConfig, startCheckout, checkoutStatus, checkoutError, checkPurchaseNow, cancelPendingCheckout } = useGrowOS();
+  const { setScreen, openProtocol, isPro, licenseSource, purchaseConfig, startCheckout, checkoutStatus, checkoutError, checkPurchaseNow, cancelPendingCheckout } = useGrowOS();
   const [addons, setAddons] = useState<AddonId[]>([]);
   const [showRestore, setShowRestore] = useState(false);
 
@@ -90,6 +93,21 @@ export default function UpgradeScreen() {
             </tr>
           </tbody>
         </table>
+      </section>
+
+      <section aria-labelledby="pro-list" className="glass-card p-4 mb-5">
+        <h2 id="pro-list" className="text-sm font-heading font-bold text-foreground mb-1">The {PREMIUM.length} PRO protocols</h2>
+        {!isPro && <p className="text-xs text-foreground/75 mb-2">Open any of them to read day 1 and the full plan before you buy.</p>}
+        <ul className="divide-y divide-border/40">
+          {PREMIUM.map((p) => (
+            <li key={p.id}>
+              <button onClick={() => openProtocol(p.id)} className="w-full min-h-[44px] py-2 flex items-center gap-3 text-left text-sm text-foreground/90">
+                <span aria-hidden>{p.emoji}</span><span className="flex-1">{p.title}</span>
+                <span className="text-xs text-foreground/70">{p.days} days</span><ChevronRight className="w-4 h-4 text-foreground/60" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {offered.length > 0 && !isPro && (

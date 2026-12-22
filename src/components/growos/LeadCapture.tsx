@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gaEvent } from '@/lib/ga';
-import { motion } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
-import { supabase } from '@/integrations/supabase/client';
+import { saveLead, sendAcademyLesson } from '@/lib/academy-api';
 import { Mail, ArrowRight, Shield, Sparkles, Check, Loader2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -32,19 +31,14 @@ export default function LeadCapture() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
   };
 
-  const sendAcademyEmail = useCallback(async (emailAddress: string) => {
-    const { error: functionError } = await supabase.functions.invoke('send-academy-email', {
-      body: {
-        email: emailAddress,
-        name: userName || 'Grower',
-        archetypeId: archetype?.id || 'evolver',
-        archetypeName: archetype?.name || 'The Evolver',
-        primaryGoal: primaryGoal || 'mindset',
-        tzOffset: new Date().getTimezoneOffset(),
-      },
-    });
-    if (functionError) throw functionError;
-  }, [archetype, primaryGoal, userName]);
+  const sendAcademyEmail = useCallback((emailAddress: string) => sendAcademyLesson({
+    email: emailAddress,
+    name: userName || 'Grower',
+    archetypeId: archetype?.id || 'evolver',
+    archetypeName: archetype?.name || 'The Evolver',
+    primaryGoal: primaryGoal || 'mindset',
+    tzOffset: new Date().getTimezoneOffset(),
+  }), [archetype, primaryGoal, userName]);
 
   // If the visitor captured an email after Question 2, finish the sequence
   // server-side after the final archetype is calculated without asking twice.
@@ -79,15 +73,12 @@ export default function LeadCapture() {
     const normalizedEmail = trimmedEmail.toLowerCase();
     // The lead endpoint adds the address to the Academy mailing list, so it is only called with consent.
     if (optIn) {
-      const { error: dbError } = await supabase.from('leads').insert({
+      await saveLead({
         email: normalizedEmail,
         name: userName || 'Grower',
         archetype: isMidQuiz ? 'quiz-in-progress' : archetype?.id || 'evolver',
         primary_goal: isMidQuiz ? 'pending' : primaryGoal || 'mindset',
       });
-      if (dbError && !/duplicate|already exists|unique/i.test(dbError.message)) {
-        console.warn('GrowOS Lead Capture: lead storage failed.', dbError);
-      }
     }
 
     if (optIn) gaEvent('generate_lead', { lead_source: isMidQuiz ? 'quiz_mid' : 'quiz_results' });
@@ -132,23 +123,17 @@ export default function LeadCapture() {
         <div className="absolute bottom-1/4 right-1/4 w-72 h-72 rounded-full bg-accent/5 blur-3xl" />
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
+      <div
         className="relative z-10 max-w-md w-full"
       >
         {/* DNA completed header */}
         <div className="text-center mb-8">
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', delay: 0.1 }}
+          <div
             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-xs font-semibold text-primary mb-3"
           >
             <Sparkles className="w-3.5 h-3.5" />
             {isMidQuiz ? 'Your personalized path starts here' : 'Growth DNA Analysis Complete'}
-          </motion.div>
+          </div>
           <h1 className="text-3xl font-heading font-bold text-foreground">
             {isMidQuiz ? 'Unlock the rest of your assessment' : 'Your Blueprint is Ready!'}
           </h1>
@@ -285,7 +270,7 @@ export default function LeadCapture() {
             <span>No spam, unsubscribe with one click</span>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

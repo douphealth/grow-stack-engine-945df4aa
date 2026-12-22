@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
 import RestorePurchase from './RestorePurchase';
 import { generateShareCard, generateStreakCard, shareToNative } from '@/lib/share-cards';
-import { generateGrowthReport } from '@/lib/growos-report';
+import { createBackup, downloadFile, reminderIcs, restoreBackup } from '@/lib/backup';
+import { dayKey } from '@/lib/dates';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import {
   ChevronLeft, ChevronRight, Crown, Share2, ExternalLink, BarChart3, Sparkles, Bell, FileDown,
-  Flame, CheckCircle2, AlertTriangle, XCircle, Info, Send, RefreshCw,
+  CalendarPlus, HardDriveDownload, Flame, CheckCircle2, AlertTriangle, XCircle, Info, Send, RefreshCw,
 } from 'lucide-react';
 
 type NotifStatus = 'unsupported' | 'granted' | 'denied' | 'default';
@@ -20,7 +20,7 @@ function getNotifStatus(): NotifStatus {
 
 export default function ProfileScreen() {
   const {
-    setScreen, userName, archetype, growthScore, streak, isPro, licenseSource, completedToday,
+    setScreen, userName, archetype, growthScore, streak, isPro, licenseSource,
     notificationsEnabled, notificationTime, setNotificationsEnabled, setNotificationTime,
     dailyLogs, journalEntries,
   } = useGrowOS();
@@ -71,7 +71,7 @@ export default function ProfileScreen() {
   const stats = [
     { label: 'Growth Score', value: growthScore, emoji: '📈' },
     { label: 'Day Streak', value: streak, emoji: '🔥' },
-    { label: 'Stacks Done', value: completedToday ? 1 : 0, emoji: '✅' },
+    { label: 'Stacks Done', value: dailyLogs.filter(l => l.completed).length, emoji: '✅' },
     { label: 'Status', value: isPro ? 'PRO' : 'Free', emoji: '💎' },
   ];
 
@@ -130,8 +130,8 @@ export default function ProfileScreen() {
     }
     try {
       new Notification('🌱 Test reminder from GrowOS', {
-        body: 'If you see this, your daily reminders will work!',
-        icon: '/placeholder.svg',
+        body: 'Browser reminders arrive while GrowOS is open in a tab.',
+        icon: '/favicon.png',
         tag: 'growos-test',
       });
       toast.success('Test reminder sent');
@@ -171,9 +171,7 @@ export default function ProfileScreen() {
 
       {/* Archetype Card */}
       {archetype && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
           className="glass-card p-6 text-center mb-4 relative overflow-hidden"
         >
           <div className={`absolute inset-0 bg-gradient-to-br ${archetype.color} opacity-10`} />
@@ -193,40 +191,34 @@ export default function ProfileScreen() {
               className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-sm text-foreground font-medium hover:bg-secondary/80 transition-all disabled:opacity-50"
             >
               {isSharing ? (
-                <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
+                <div>
                   <Sparkles className="w-3.5 h-3.5" />
-                </motion.div>
+                </div>
               ) : (
                 <Share2 className="w-3.5 h-3.5" />
               )}
               {isSharing ? 'Generating...' : 'Share DNA Card'}
             </button>
           </div>
-        </motion.div>
+        </div>
       )}
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 mb-4">
         {stats.map((s, i) => (
-          <motion.div
+          <div
             key={s.label}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.05 }}
             className="glass-card p-4 text-center"
           >
             <span className="text-2xl">{s.emoji}</span>
             <p className="text-xl font-heading font-bold text-foreground mt-1">{s.value}</p>
             <p className="text-xs text-muted-foreground">{s.label}</p>
-          </motion.div>
+          </div>
         ))}
       </div>
 
       {/* Analytics CTA */}
-      <motion.button
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
+      <button
         onClick={() => setScreen('analytics')}
         className="w-full glass-card p-4 flex items-center gap-3 mb-4 hover:bg-secondary/50 transition-all"
       >
@@ -237,14 +229,11 @@ export default function ProfileScreen() {
           <p className="font-semibold text-foreground">Growth Analytics</p>
           <p className="text-sm text-muted-foreground">Track your progress & dimensions</p>
         </div>
-      </motion.button>
+      </button>
 
       {/* Upgrade CTA */}
       {!isPro && (
-        <motion.button
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
+        <button
           onClick={() => setScreen('upgrade')}
           className="w-full glass-card p-4 flex items-center gap-3 mb-4 hover:bg-secondary/50 transition-all"
         >
@@ -255,7 +244,7 @@ export default function ProfileScreen() {
             <p className="font-semibold text-foreground">Upgrade to GrowOS PRO</p>
             <p className="text-sm text-muted-foreground">All protocols and the evening stack, $7.99 once</p>
           </div>
-        </motion.button>
+        </button>
       )}
 
       {/* Restore on a new device; also offered to grandfathered (pre-license) PRO users */}
@@ -269,10 +258,7 @@ export default function ProfileScreen() {
       )}
 
       {/* Daily reminder + status */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.35 }}
+      <div
         className="glass-card p-4 mb-3"
       >
         <div className="flex items-center gap-3">
@@ -281,9 +267,10 @@ export default function ProfileScreen() {
           </div>
           <div className="flex-1">
             <p className="font-semibold text-foreground">Daily Reminder</p>
-            <p className="text-xs text-muted-foreground">Get a nudge to run your stack</p>
+            <p className="text-xs text-muted-foreground">Browser notification, while GrowOS is open</p>
           </div>
           <Switch
+              aria-label="Daily browser reminder"
             checked={notificationsEnabled && notifStatus === 'granted'}
             disabled={notifStatus === 'unsupported' || notifStatus === 'denied'}
             onCheckedChange={async (v) => {
@@ -310,17 +297,26 @@ export default function ProfileScreen() {
           </div>
         )}
 
-        {effectiveStatus === 'enabled' && (
+        {(
           <div className="mt-3 flex items-center gap-2">
-            <label className="text-xs text-muted-foreground">Time</label>
+            <label htmlFor="reminder-time" className="text-xs text-foreground/75">Time</label>
             <input
+              id="reminder-time"
               type="time"
               value={notificationTime}
-              onChange={(e) => setNotificationTime(e.target.value)}
+              onChange={(e) => e.target.value && setNotificationTime(e.target.value)}
               className="bg-secondary text-foreground text-sm rounded-md px-2 py-1 border border-border"
             />
           </div>
         )}
+
+        <button
+          onClick={() => downloadFile('growos-reminder.ics', 'text/calendar', reminderIcs(notificationTime))}
+          className="mt-3 w-full min-h-[48px] rounded-xl gradient-primary text-primary-foreground text-sm font-semibold flex items-center justify-center gap-2"
+        >
+          <CalendarPlus className="w-4 h-4" aria-hidden /> Add daily reminder to my calendar
+        </button>
+        <p className="mt-2 text-xs text-foreground/75">The calendar reminder also works when GrowOS is closed.</p>
 
         {/* Troubleshooting tips */}
         {effectiveStatus === 'blocked' && (
@@ -357,27 +353,24 @@ export default function ProfileScreen() {
                 className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-all"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                Retry scheduling
+                Turn on browser reminders
               </button>
             )}
           </div>
         )}
-      </motion.div>
+      </div>
 
       {/* Share Streak (native share target) */}
-      <motion.button
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.38 }}
+      <button
         onClick={handleShareStreak}
         disabled={isSharingStreak}
         className="w-full glass-card p-4 flex items-center gap-3 mb-3 hover:bg-secondary/50 transition-all disabled:opacity-50"
       >
         <div className="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center">
           {isSharingStreak ? (
-            <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}>
+            <div>
               <Sparkles className="w-5 h-5 text-orange-400" />
-            </motion.div>
+            </div>
           ) : (
             <Flame className="w-5 h-5 text-orange-400" />
           )}
@@ -389,13 +382,10 @@ export default function ProfileScreen() {
           </p>
         </div>
         <Share2 className="w-4 h-4 text-muted-foreground" />
-      </motion.button>
+      </button>
 
       {/* Growth Academy Hub Link */}
-      <motion.button
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.39 }}
+      <button
         onClick={() => setScreen('email-academy')}
         className="w-full glass-card p-4 flex items-center gap-3 mb-3 hover:bg-secondary/50 transition-all"
       >
@@ -407,18 +397,19 @@ export default function ProfileScreen() {
           <p className="text-sm text-muted-foreground">Personalized daily email lessons</p>
         </div>
         <ChevronRight className="w-4 h-4 text-muted-foreground" />
-      </motion.button>
+      </button>
 
       {/* PDF export */}
-      <motion.button
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        onClick={() =>
-          generateGrowthReport({
-            userName, archetype, growthScore, streak, isPro, dailyLogs, journalEntries,
-          })
-        }
+      <button
+        onClick={async () => {
+          // The PDF library is large, so it loads only when somebody asks for the report.
+          try {
+            const { generateGrowthReport } = await import('@/lib/growos-report');
+            generateGrowthReport({ userName, archetype, growthScore, streak, isPro, dailyLogs, journalEntries });
+          } catch {
+            toast.error('The report could not be created. Check your connection and try again.');
+          }
+        }}
         className="w-full glass-card p-4 flex items-center gap-3 mb-4 hover:bg-secondary/50 transition-all"
       >
         <div className="w-10 h-10 rounded-xl bg-accent/20 flex items-center justify-center">
@@ -428,7 +419,27 @@ export default function ProfileScreen() {
           <p className="font-semibold text-foreground">Download Growth Report</p>
           <p className="text-sm text-muted-foreground">PDF with stacks, streaks & scores</p>
         </div>
-      </motion.button>
+      </button>
+
+      {/* Backup: progress is stored only in this browser */}
+      <section aria-labelledby="backup-h" className="glass-card p-4 mb-4">
+        <h2 id="backup-h" className="font-semibold text-foreground flex items-center gap-2"><HardDriveDownload className="w-4 h-4 text-primary" aria-hidden />Your data</h2>
+        <p className="text-sm text-foreground/75 mt-1 mb-3">Your progress and journal are stored only in this browser. Save a copy before you change phone or clear your browser. The file includes your journal and e-mail, so keep it private.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => { downloadFile(`growos-backup-${dayKey()}.json`, 'application/json', createBackup()); toast.success('Backup saved'); }}
+            className="min-h-[44px] rounded-lg bg-secondary text-foreground text-sm font-medium">Save a backup</button>
+          <label className="min-h-[44px] rounded-lg bg-secondary text-foreground text-sm font-medium flex items-center justify-center cursor-pointer focus-within:ring-2 focus-within:ring-primary">
+            Load a backup
+            <input type="file" accept="application/json,.json" className="sr-only" onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file || !window.confirm('Replace the progress on this device with the backup?')) return;
+              try { restoreBackup(await file.text()); window.location.reload(); }
+              catch { toast.error('This is not a GrowOS backup file. Nothing was changed.'); }
+            }} />
+          </label>
+        </div>
+      </section>
 
       {/* Link to website */}
       <a
