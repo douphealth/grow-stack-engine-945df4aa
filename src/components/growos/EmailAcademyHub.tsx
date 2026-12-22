@@ -62,11 +62,18 @@ export default function EmailAcademyHub() {
     const email = trimmed.toLowerCase();
     const name = userName || 'Grower';
     await saveLead({ email, name, archetype: archetype?.id || 'evolver', primary_goal: primaryGoal || 'mindset' });
-    // Day 1 e-mail (Pages Function /functions/v1/send-academy-email); the lesson is in the app either way.
-    sendAcademyLesson({
-      email, name, archetypeId: archetype?.id || 'evolver', archetypeName: archetype?.name || 'The Evolver',
-      primaryGoal: primaryGoal || 'mindset', tzOffset: new Date().getTimezoneOffset(),
-    }).catch((err) => console.warn('GrowOS Academy delivery failed:', err));
+    // Day 1 e-mail plus the schedule. The server ignores repeats, so trying again after a failure is safe.
+    try {
+      await sendAcademyLesson({
+        email, name, archetypeId: archetype?.id || 'evolver', archetypeName: archetype?.name || 'The Evolver',
+        primaryGoal: primaryGoal || 'mindset', tzOffset: new Date().getTimezoneOffset(),
+      });
+    } catch (err) {
+      console.warn('GrowOS Academy delivery failed:', err);
+      setIsSubscribing(false);
+      toast.error('We could not sign you up. Please try again in a minute.');
+      return;
+    }
 
     gaEvent('generate_lead', { lead_source: 'academy' });
     setUserEmail(trimmed.toLowerCase());

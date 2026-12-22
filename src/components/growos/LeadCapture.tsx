@@ -6,6 +6,8 @@ import { Mail, ArrowRight, Shield, Sparkles, Check, Loader2, AlertCircle } from 
 import { toast } from 'sonner';
 
 
+const SIGNUP_FAILED = 'Your result is ready, but the e-mail course could not be set up. You can join again from the Academy tab.';
+
 export default function LeadCapture() {
   const {
     userName,
@@ -47,12 +49,16 @@ export default function LeadCapture() {
     autoSubmitted.current = true;
     setIsLoading(true);
     sendAcademyEmail(userEmail)
-      .catch((sendError) => console.warn('GrowOS Academy delivery failed:', sendError))
+      .catch((sendError) => {
+        console.warn('GrowOS Academy delivery failed:', sendError);
+        setSubscribedToAcademy(false);
+        toast.error(SIGNUP_FAILED);
+      })
       .finally(() => {
         setIsLoading(false);
         setScreen('archetype-reveal');
       });
-  }, [isMidQuiz, userEmail, archetype, subscribedToAcademy, sendAcademyEmail, setScreen]);
+  }, [isMidQuiz, userEmail, archetype, subscribedToAcademy, sendAcademyEmail, setScreen, setSubscribedToAcademy]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,26 +87,33 @@ export default function LeadCapture() {
       });
     }
 
-    if (optIn) gaEvent('generate_lead', { lead_source: isMidQuiz ? 'quiz_mid' : 'quiz_results' });
-    setUserEmail(normalizedEmail);
-    setSubscribedToAcademy(optIn);
-    setIsLoading(false);
-
     if (isMidQuiz) {
+      if (optIn) gaEvent('generate_lead', { lead_source: 'quiz_mid' });
+      setUserEmail(normalizedEmail);
+      setSubscribedToAcademy(optIn);
+      setIsLoading(false);
       setLeadCaptureStage('results');
       toast.success('Saved. Continue the assessment to reveal your path.');
       setScreen('quiz');
       return;
     }
 
+    autoSubmitted.current = true; // sent here, so the effect above must not send it again
+    let joined = optIn;
     if (optIn) {
       try {
         await sendAcademyEmail(normalizedEmail);
+        gaEvent('generate_lead', { lead_source: 'quiz_results' });
       } catch (sendError) {
         console.warn('GrowOS Academy delivery failed:', sendError);
+        joined = false;
       }
     }
-    toast.success('Blueprint generated. Your result is ready.');
+    setUserEmail(normalizedEmail);
+    setSubscribedToAcademy(joined);
+    setIsLoading(false);
+    if (optIn && !joined) toast.error(SIGNUP_FAILED);
+    else toast.success('Blueprint generated. Your result is ready.');
     setScreen('archetype-reveal');
   };
 
