@@ -121,6 +121,13 @@ export const MORNING_STACK: MicroAction[] = [
   { id: 'priority', title: '#1 Priority Commit', emoji: '🔥', dimension: 'focus', durationSeconds: 60, description: 'Deep Work Prep', instruction: 'What is the ONE thing that, if completed today, would make everything else easier or unnecessary? Commit to starting it within the first 2 hours.' },
 ];
 
+/** Used when the check-in leaves more time, or when the goal calls for them. */
+export const EXTRA_ACTIONS: MicroAction[] = [
+  { id: 'move', title: 'Stand and Stretch', emoji: '🤸', dimension: 'wellness', durationSeconds: 120, description: 'Energy', instruction: 'Stand up. Roll your shoulders, reach for the ceiling, turn gently left and right. Stop anything that hurts. Finish with a few steps around the room.' },
+  { id: 'anchor', title: 'Habit Anchor', emoji: '🔗', dimension: 'habits', durationSeconds: 90, description: 'Habits', instruction: 'Choose one small habit for today and attach it to something you already do: "After I ___, I will ___." Say it out loud once.' },
+  { id: 'sprint', title: 'First Five Minutes', emoji: '⏱️', dimension: 'focus', durationSeconds: 300, description: 'Focus Sprint', instruction: 'Open your most important task and work on it for five minutes. Do nothing else. When the timer ends you can stop, or keep going.' },
+];
+
 export const EVENING_STACK: MicroAction[] = [
   { id: 'reflect', title: 'Day Reflection', emoji: '🌅', dimension: 'mindset', durationSeconds: 120, description: 'Self-Awareness', instruction: 'What went well today? What\'s one thing you learned? Acknowledge your progress, no matter how small.', isPremium: true },
   { id: 'release', title: 'Stress Release', emoji: '🫧', dimension: 'wellness', durationSeconds: 150, description: 'Mental Wellness', instruction: 'Take 5 deep breaths. With each exhale, release one worry or tension you\'re holding. Let your shoulders drop. Unclench your jaw.', isPremium: true },
@@ -129,16 +136,16 @@ export const EVENING_STACK: MicroAction[] = [
 ];
 
 export const PROTOCOLS: GrowthProtocol[] = [
-  { id: 'focus-forge', title: 'Focus Forge', emoji: '🎯', duration: '7 days', days: 7, dimension: 'focus', description: 'Sharpen your focus to a razor\'s edge with progressive deep work training.', source: 'gearuptogrow.com/productivity/improve-focus-7-day-protocol/', isPremium: false },
-  { id: 'stress-detox', title: 'Stress Detox', emoji: '🧘', duration: '14 days', days: 14, dimension: 'wellness', description: 'A systematic approach to identifying, managing, and eliminating chronic stress.', source: 'gearuptogrow.com/stress-relief/', isPremium: false },
-  { id: 'anti-procrastination', title: 'Anti-Procrastination Sprint', emoji: '🔥', duration: '7 days', days: 7, dimension: 'productivity', description: 'Break the procrastination cycle with proven behavioral techniques.', source: 'gearuptogrow.com/end-procrastination/', isPremium: false },
-  { id: 'confidence-catalyst', title: 'Confidence Catalyst', emoji: '💪', duration: '21 days', days: 21, dimension: 'confidence', description: 'Build unshakeable self-confidence through progressive challenges.', source: 'gearuptogrow.com/build-confidence/', isPremium: true },
-  { id: 'deep-work', title: 'Deep Work Mastery', emoji: '🧠', duration: '14 days', days: 14, dimension: 'focus', description: 'Master the art of deep, focused work for extraordinary output.', source: 'gearuptogrow.com/deep-work/', isPremium: true },
-  { id: 'morning-ritual', title: 'Morning Ritual Builder', emoji: '🌅', duration: '21 days', days: 21, dimension: 'habits', description: 'Design and lock in a morning routine that transforms your entire day.', source: 'gearuptogrow.com/morning-routine/', isPremium: true },
-  { id: 'growth-mindset', title: 'Growth Mindset Rewire', emoji: '🌱', duration: '30 days', days: 30, dimension: 'mindset', description: 'Rewire your brain for a growth mindset through daily neuroplastic exercises.', source: 'gearuptogrow.com/growth-mindset/', isPremium: true },
-  { id: 'sleep-optimization', title: 'Sleep Optimization', emoji: '😴', duration: '14 days', days: 14, dimension: 'wellness', description: 'Optimize your sleep for peak cognitive performance and recovery.', source: 'gearuptogrow.com/sleep-productivity/', isPremium: true },
-  { id: 'journaling-journey', title: 'Journaling Journey', emoji: '📝', duration: '21 days', days: 21, dimension: 'mindset', description: 'Unlock the power of structured journaling for self-discovery and clarity.', source: 'gearuptogrow.com/journaling-benefits/', isPremium: true },
-  { id: 'mental-clarity', title: 'Mental Clarity Reset', emoji: '🧠', duration: '7 days', days: 7, dimension: 'wellness', description: 'Clear mental fog and restore sharp, clear thinking in just one week.', source: 'gearuptogrow.com/mental-clarity/', isPremium: true },
+  { id: 'focus-forge', title: 'Focus Forge', emoji: '🎯', duration: '7 days', days: 7, dimension: 'focus', description: 'Find what breaks your focus, remove it, and build up to two full focus blocks.', source: 'gearuptogrow.com/productivity/improve-focus-7-day-protocol/', isPremium: false },
+  { id: 'stress-detox', title: 'Stress Detox', emoji: '🧘', duration: '14 days', days: 14, dimension: 'wellness', description: 'Map what weighs on you, move what you can, and keep the two habits that help most.', source: 'gearuptogrow.com/mental-wellness/stress-relief/', isPremium: false },
+  { id: 'anti-procrastination', title: 'Anti-Procrastination Sprint', emoji: '🔥', duration: '7 days', days: 7, dimension: 'productivity', description: 'Take the task you avoid most and get it moving with one small tool a day.', source: 'gearuptogrow.com/productivity/end-procrastination/', isPremium: false },
+  { id: 'confidence-catalyst', title: 'Confidence Catalyst', emoji: '💪', duration: '21 days', days: 21, dimension: 'confidence', description: 'Climb a five-step ladder in the one situation where you want more confidence.', source: 'gearuptogrow.com/personal-development/build-confidence/', isPremium: true },
+  { id: 'deep-work', title: 'Deep Work Mastery', emoji: '🧠', duration: '14 days', days: 14, dimension: 'focus', description: 'Grow from 30 to 90 minutes of deep work on one project, then plan your week around it.', source: 'gearuptogrow.com/productivity/deep-work-schedule-examples/', isPremium: true },
+  { id: 'morning-ritual', title: 'Morning Ritual Builder', emoji: '🌅', duration: '21 days', days: 21, dimension: 'habits', description: 'Build a morning routine that is small enough to survive bad days.', source: 'gearuptogrow.com/personal-development/morning-routine/', isPremium: true },
+  { id: 'growth-mindset', title: 'Growth Mindset Rewire', emoji: '🌱', duration: '30 days', days: 30, dimension: 'mindset', description: 'Pick a skill you think you are bad at and practise it with a new exercise each day.', source: 'gearuptogrow.com/mental-wellness/growth-mindset/', isPremium: true },
+  { id: 'sleep-optimization', title: 'Sleep Optimization', emoji: '😴', duration: '14 days', days: 14, dimension: 'wellness', description: 'Keep a sleep log and test one change a night to find your own three sleep rules.', source: 'gearuptogrow.com/health/cognitive-function/', isPremium: true },
+  { id: 'journaling-journey', title: 'Journaling Journey', emoji: '📝', duration: '21 days', days: 21, dimension: 'mindset', description: 'Try 18 journaling exercises and keep the ones that help you think.', source: 'gearuptogrow.com/mental-wellness/journaling-benefits/', isPremium: true },
+  { id: 'mental-clarity', title: 'Mental Clarity Reset', emoji: '🧠', duration: '7 days', days: 7, dimension: 'wellness', description: 'Empty your head, close open loops and set up a 20-minute weekly reset.', source: 'gearuptogrow.com/productivity/mental-clarity-guide/', isPremium: true },
 ];
 
 export const AFFIRMATIONS = [

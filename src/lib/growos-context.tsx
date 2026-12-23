@@ -1,5 +1,8 @@
-import { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
-import { GrowthArchetype, MicroAction, MORNING_STACK, ARCHETYPES } from './growos-data';
+import { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback, ReactNode } from 'react';
+import { GrowthArchetype, GrowthDimension, MicroAction, MORNING_STACK, EVENING_STACK, EXTRA_ACTIONS, ARCHETYPES } from './growos-data';
+import { dayKey, streakFrom } from './dates';
+import { buildStack, DEFAULT_CHECKIN } from './stack';
+import { protocolState, type ActiveProtocol, type ProtocolProgress } from './protocols';
 import type { AddonId, Entitlement } from '../../shared/catalog';
 import {
   LICENSE_KEY, DEFAULT_CONFIG, checkoutUrl, claimPurchase, fetchPurchaseConfig, loadLicense, loadPending,
@@ -21,19 +24,15 @@ export type AppScreen =
   | 'checkin'
   | 'execute'
   | 'stack-execution'
+  | 'evening-stack'
   | 'protocols'
+  | 'protocol-day'
   | 'journal'
   | 'profile'
   | 'upgrade'
   | 'purchase-success'
   | 'analytics'
   | 'email-academy';
-
-interface ActiveProtocol {
-  id: string;
-  day: number;
-  totalDays: number;
-}
 
 export interface JournalEntry {
   id: string;
@@ -52,7 +51,12 @@ export interface DailyLog {
   clarity?: number;
   mood?: string;
   stackLength?: number;
+  /** Micro-actions finished per dimension (recorded since December 2026). */
+  dims?: Partial<Record<GrowthDimension, number>>;
 }
+
+/** Today's personalised stack. It expires at local midnight. */
+interface DayStack { date: string; ids: string[] }
 
 export interface GrowOSContextValue {
   // Navigation
@@ -75,13 +79,13 @@ export interface GrowOSContextValue {
   growthScore: number;
   setGrowthScore: (s: number) => void;
   streak: number;
-  setStreak: (s: number) => void;
 
   // Daily
   completedToday: boolean;
-  setCompletedToday: (b: boolean) => void;
   hasCheckedIn: boolean;
-  setHasCheckedIn: (b: boolean) => void;
+  /** PRO: the evening wind-down stack was finished today. */
+  eveningDone: boolean;
+  completeEvening: () => void;
 
   // State check-in
   energy: number;
@@ -99,7 +103,14 @@ export interface GrowOSContextValue {
 
   // Protocol
   activeProtocol: ActiveProtocol | null;
-  setActiveProtocol: (p: ActiveProtocol | null) => void;
+  protocolProgress: ProtocolProgress;
+  startProtocol: (id: string) => void;
+  restartProtocol: (id: string) => void;
+  /** Marks the current day of the active protocol as done (once per calendar day). */
+  completeProtocolDay: () => void;
+  /** Protocol shown on the protocol-day screen: the active one, or a preview. */
+  viewedProtocolId: string | null;
+  openProtocol: (id: string) => void;
 
   // Premium (read-only: only a verified license or the grandfathered legacy flag sets it)
   isPro: boolean;
@@ -120,7 +131,7 @@ export interface GrowOSContextValue {
 
   // Daily logs (for real analytics)
   dailyLogs: DailyLog[];
-  logDailyCompletion: (scoreGained: number) => void;
+  logDailyCompletion: (scoreGained: number, done: MicroAction[]) => void;
 
   // Notifications
   notificationsEnabled: boolean;
@@ -169,43 +180,15 @@ function scheduleDailyNotification(time: string) {
     try {
       new Notification('🌱 Time for your Growth Stack', {
         body: 'A few micro-actions today keep your streak alive.',
-        icon: '/placeholder.svg',
+        icon: '/favicon.png',
       });
     } catch (e) { console.warn(e); }
     scheduleDailyNotification(time);
   }, delay);
 }
 
-function getTodayKey(): string {
-  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-}
-
-function calculateStreak(logs: DailyLog[]): number {
-  if (logs.length === 0) return 0;
-  const sorted = [...logs].filter(l => l.completed).sort((a, b) => b.date.localeCompare(a.date));
-  if (sorted.length === 0) return 0;
-
-  const today = getTodayKey();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayKey = yesterday.toISOString().slice(0, 10);
-
-  // Streak must include today or yesterday
-  if (sorted[0].date !== today && sorted[0].date !== yesterdayKey) return 0;
-
-  let streak = 1;
-  for (let i = 0; i < sorted.length - 1; i++) {
-    const curr = new Date(sorted[i].date);
-    const prev = new Date(sorted[i + 1].date);
-    const diffDays = (curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
-    if (diffDays === 1) {
-      streak++;
-    } else {
-      break;
-    }
-  }
-  return streak;
-}
+export const PROTOCOL_DAY_POINTS = 15;
+const ALL_ACTIONS = [...MORNING_STACK, ...EXTRA_ACTIONS, ...EVENING_STACK];
 
 export function GrowOSProvider({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState<AppScreen>('welcome');
@@ -219,15 +202,16 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
   const [archetype, setArchetype] = useState<GrowthArchetype | null>(null);
   const [primaryGoal, setPrimaryGoal] = useState('');
   const [growthScore, setGrowthScore] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [completedToday, setCompletedToday] = useState(false);
-  const [hasCheckedIn, setHasCheckedIn] = useState(false);
+  const [todayKey, setTodayKey] = useState(() => dayKey());
+  const [dayStack, setDayStack] = useState<DayStack | null>(null);
+  const [eveningDates, setEveningDates] = useState<string[]>([]);
+  const [activeProtocolId, setActiveProtocolId] = useState<string | null>(null);
+  const [protocolProgress, setProtocolProgress] = useState<ProtocolProgress>({});
+  const [viewedProtocolId, setViewedProtocolId] = useState<string | null>(null);
   const [energy, setEnergy] = useState(3);
   const [clarity, setClarity] = useState(3);
   const [mood, setMood] = useState('😊');
   const [timeAvailable, setTimeAvailable] = useState(10);
-  const [currentStack, setCurrentStack] = useState<MicroAction[]>(MORNING_STACK);
-  const [activeProtocol, setActiveProtocol] = useState<ActiveProtocol | null>(null);
   const [license, setLicense] = useState<StoredLicense | null>(null);
   const [legacyPro, setLegacyPro] = useState(false);
   const [purchaseConfig, setPurchaseConfig] = useState<PurchaseConfig>(DEFAULT_CONFIG);
@@ -238,7 +222,33 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
   const [notificationsEnabled, setNotificationsEnabledState] = useState(false);
   const [notificationTime, setNotificationTime] = useState('08:00');
 
-  const todayKey = getTodayKey();
+  // A tab left open overnight must move to the new day by itself.
+  useEffect(() => {
+    const tick = () => setTodayKey(dayKey());
+    const id = setInterval(tick, 30_000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); window.removeEventListener('focus', tick); };
+  }, []);
+
+  // Everything about "today" is derived from dated records, so it cannot go stale.
+  const completedToday = dailyLogs.some((l) => l.date === todayKey && l.completed);
+  const hasCheckedIn = dayStack?.date === todayKey;
+  const eveningDone = eveningDates.includes(todayKey);
+  const currentStack = useMemo(() => {
+    if (dayStack?.date === todayKey) {
+      const saved = dayStack.ids.map((id) => ALL_ACTIONS.find((a) => a.id === id)).filter((a): a is MicroAction => Boolean(a));
+      if (saved.length) return saved;
+    }
+    return buildStack({ ...DEFAULT_CHECKIN, goal: primaryGoal });
+  }, [dayStack, todayKey, primaryGoal]);
+  const setCurrentStack = (st: MicroAction[]) => setDayStack({ date: dayKey(), ids: st.map((a) => a.id) });
+  const activeProtocol = useMemo(() => protocolState(activeProtocolId, protocolProgress, todayKey), [activeProtocolId, protocolProgress, todayKey]);
+  const streak = useMemo(
+    () => streakFrom([...dailyLogs.filter((l) => l.completed).map((l) => l.date), ...eveningDates, ...Object.values(protocolProgress).flat()]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dailyLogs, eveningDates, protocolProgress, todayKey],
+  );
 
   // ── Entitlements ────────────────────────────────────────────────────────────
   const entitlements: Entitlement[] = license?.entitlements?.length
@@ -409,17 +419,13 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
         // Grandfathered: buyers unlocked before verified licensing keep PRO on this device.
         // Nothing sets this flag any more (the ?payment=success grant is gone), so it cannot spread.
         if (data.isPro === true) setLegacyPro(true);
-        if (data.activeProtocol) setActiveProtocol(data.activeProtocol);
-
-        // Date-aware daily reset
-        const today = getTodayKey();
-        if (data.lastCompletedDate === today) {
-          setCompletedToday(true);
-          setHasCheckedIn(true);
-        }
+        if (data.activeProtocol?.id) setActiveProtocolId(data.activeProtocol.id);
+        if (data.protocolProgress && typeof data.protocolProgress === 'object') setProtocolProgress(data.protocolProgress);
+        if (Array.isArray(data.eveningDates)) setEveningDates(data.eveningDates);
+        if (data.dayStack?.date && Array.isArray(data.dayStack.ids)) setDayStack(data.dayStack);
 
         if (data.userName && data.archetypeId) {
-          const transient = ['welcome', 'purchase-success', 'upgrade'];
+          const transient = ['welcome', 'purchase-success', 'upgrade', 'stack-execution', 'evening-stack', 'protocol-day'];
           setScreen(data.screen && !transient.includes(data.screen) ? data.screen : 'home');
         } else if (data.screen) {
           setScreen(data.screen);
@@ -454,7 +460,6 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
       if (logsRaw) {
         const logs: DailyLog[] = JSON.parse(logsRaw);
         setDailyLogs(logs);
-        setStreak(calculateStreak(logs));
       }
     } catch (e) {
       console.warn('GrowOS: Failed to load state', e);
@@ -477,14 +482,16 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
         growthScore,
         // Only the grandfathered flag is written back; licensed PRO lives in growos-license-v1.
         isPro: legacyPro,
-        activeProtocol,
+        activeProtocol: activeProtocolId ? { id: activeProtocolId } : null,
+        protocolProgress,
+        eveningDates,
+        dayStack,
         screen,
-        lastCompletedDate: completedToday ? getTodayKey() : null,
       }));
     } catch (e) {
       console.warn('GrowOS: Failed to save state', e);
     }
-  }, [userName, userEmail, subscribedToAcademy, quizAnswers, quizQuestionIndex, leadCaptureStage, archetype, primaryGoal, growthScore, legacyPro, activeProtocol, completedToday, screen]);
+  }, [userName, userEmail, subscribedToAcademy, quizAnswers, quizQuestionIndex, leadCaptureStage, archetype, primaryGoal, growthScore, legacyPro, activeProtocolId, protocolProgress, eveningDates, dayStack, screen]);
 
   // Persist journal
   useEffect(() => {
@@ -509,8 +516,10 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
     setJournalEntries(prev => [newEntry, ...prev]);
   };
 
-  const logDailyCompletion = (scoreGained: number) => {
-    const today = getTodayKey();
+  const logDailyCompletion = (scoreGained: number, done: MicroAction[]) => {
+    const today = dayKey();
+    const dims: DailyLog['dims'] = {};
+    done.forEach((a) => { dims[a.dimension] = (dims[a.dimension] ?? 0) + 1; });
     // Prevent double-logging same day
     if (dailyLogs.some(l => l.date === today && l.completed)) return;
 
@@ -521,13 +530,33 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
       energy,
       clarity,
       mood,
-      stackLength: currentStack.length,
+      stackLength: done.length,
+      dims,
     };
-    const updatedLogs = [...dailyLogs, newLog];
-    setDailyLogs(updatedLogs);
-    setStreak(calculateStreak(updatedLogs));
-    setCompletedToday(true);
+    setDailyLogs([...dailyLogs, newLog]);
+    setGrowthScore((g) => g + scoreGained);
   };
+
+  const completeEvening = () => {
+    const today = dayKey();
+    if (eveningDates.includes(today)) return;
+    setEveningDates([...eveningDates, today]);
+    setGrowthScore((g) => g + 10);
+  };
+
+  const startProtocol = (id: string) => setActiveProtocolId(id);
+  const restartProtocol = (id: string) => {
+    setProtocolProgress((p) => ({ ...p, [id]: [] }));
+    setActiveProtocolId(id);
+  };
+  const completeProtocolDay = () => {
+    const today = dayKey();
+    const now = protocolState(activeProtocolId, protocolProgress, today);
+    if (!now || now.doneToday || now.finished) return;
+    setProtocolProgress({ ...protocolProgress, [now.id]: [...(protocolProgress[now.id] ?? []), today] });
+    setGrowthScore((g) => g + PROTOCOL_DAY_POINTS);
+  };
+  const openProtocol = (id: string) => { setViewedProtocolId(id); setScreen('protocol-day'); };
 
   const setNotificationsEnabled = async (enabled: boolean) => {
     if (enabled) {
@@ -579,15 +608,15 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
     archetype, setArchetype,
     primaryGoal, setPrimaryGoal,
     growthScore, setGrowthScore,
-    streak, setStreak,
-    completedToday, setCompletedToday,
-    hasCheckedIn, setHasCheckedIn,
+    streak,
+    completedToday, hasCheckedIn, eveningDone, completeEvening,
     energy, setEnergy,
     clarity, setClarity,
     mood, setMood,
     timeAvailable, setTimeAvailable,
     currentStack, setCurrentStack,
-    activeProtocol, setActiveProtocol,
+    activeProtocol, protocolProgress, startProtocol, restartProtocol, completeProtocolDay,
+    viewedProtocolId, openProtocol,
     isPro, entitlements, licenseSource, license, purchaseConfig,
     checkoutStatus, checkoutError, startCheckout, checkPurchaseNow: () => checkPurchaseNow(),
     cancelPendingCheckout, applyLicense,

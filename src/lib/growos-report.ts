@@ -1,3 +1,4 @@
+import { dayKey } from './dates';
 import jsPDF from 'jspdf';
 import type { DailyLog, JournalEntry } from './growos-context';
 import type { GrowthArchetype } from './growos-data';
@@ -154,6 +155,6 @@ export function generateGrowthReport(data: ReportData): void {
     doc.text(`GrowOS · gearuptogrow.com · Page ${p} of ${pageCount}`, margin, pageH - 24);
   }
 
-  const fname = `growos-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+  const fname = `growos-report-${dayKey()}.pdf`;
   doc.save(fname);
 }

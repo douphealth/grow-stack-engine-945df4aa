@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createD1 } from './test/d1-shim';
 import { hmacHex, sign, verify, verifyStripeSignature } from './crypto';
-import { _resetSchemaCacheForTests } from './db';
+import { _resetSchemaCacheForTests, refundPurchase } from './db';
 import { entitlementsFor, type CheckoutSession } from './stripe';
 import type { Ctx, Env } from './env';
 import { onRequestPost as claim } from '../functions/api/license/claim';
@@ -157,6 +157,55 @@ describe('purchase flow', () => {
     await claim(ctx('/api/license/claim', { session_id: s.id }));
     await settle();
     expect(mails).toHaveLength(1);
+  });
+
+  it('a buyer is not locked out when the database fails between storing the purchase and switching PRO on', async () => {
+    const s = session({ id: 'cs_test_halfWritten00000001' });
+    sessions[s.id] = s;
+    const db = env.DB!;
+    let fail = true;
+    env.DB = { ...db, prepare: (sql: string) => {
+      if (fail && /^UPDATE licenses SET entitlements/.test(sql)) throw new Error('D1_ERROR: daily write limit exceeded');
+      return db.prepare(sql);
+    } } as typeof db;
+    const first = await claim(ctx('/api/license/claim', { ref: s.client_reference_id })).then((r) => r.status, () => 500);
+    expect(first >= 500).toBe(true);
+    await settle();
+    expect(mails).toHaveLength(0);
+    fail = false;
+    const body = await (await claim(ctx('/api/license/claim', { ref: s.client_reference_id }))).json();
+    expect(body).toMatchObject({ ok: true, entitlements: ['pro'] });
+    await settle();
+    expect(mails.filter((m) => m.subject === 'Your GrowOS PRO purchase')).toHaveLength(1);
+    await claim(ctx('/api/license/claim', { session_id: s.id }));
+    await settle();
+    expect(mails).toHaveLength(1);
+  });
+
+  it('the same half-written purchase is also repaired by "Restore purchase"', async () => {
+    const s = session({ id: 'cs_test_halfWritten00000002', client_reference_id: null });
+    sessions[s.id] = s;
+    await claim(ctx('/api/license/claim', { session_id: s.id }));
+    await settle();
+    (env.DB as ReturnType<typeof createD1>).raw.exec("UPDATE licenses SET status='revoked', entitlements='[]'");
+    mails = [];
+    await restore(ctx('/api/license/restore', { email: 'buyer@example.com' }));
+    await settle();
+    expect(mails.map((m) => m.subject)).toContain('Your GrowOS restore link');
+  });
+
+  it('a refunded purchase cannot be claimed or restored again', async () => {
+    const s = session({ id: 'cs_test_refundedAgain000001' });
+    sessions[s.id] = s;
+    await claim(ctx('/api/license/claim', { session_id: s.id }));
+    await refundPurchase(env.DB!, 'pi_1');
+    const r = await claim(ctx('/api/license/claim', { session_id: s.id }));
+    expect(r.status).toBe(404);
+    await settle();
+    mails = [];
+    await restore(ctx('/api/license/restore', { email: 'buyer@example.com' }));
+    await settle();
+    expect(mails).toHaveLength(0);
   });
 
   it('rejects a session_id that belongs to a different checkout ref', async () => {

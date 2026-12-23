@@ -17,6 +17,7 @@ export default function ArchetypeReveal() {
       setRevealed(true);
       // Fire confetti
       confetti({
+        disableForReducedMotion: true,
         particleCount: 100,
         spread: 80,
         origin: { y: 0.6 },

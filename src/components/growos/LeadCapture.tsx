@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gaEvent } from '@/lib/ga';
-import { motion } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
-import { supabase } from '@/integrations/supabase/client';
+import { saveLead, sendAcademyLesson } from '@/lib/academy-api';
 import { Mail, ArrowRight, Shield, Sparkles, Check, Loader2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
+
+const SIGNUP_FAILED = 'Your result is ready, but the e-mail course could not be set up. You can join again from the Academy tab.';
 
 export default function LeadCapture() {
   const {
@@ -32,19 +33,14 @@ export default function LeadCapture() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
   };
 
-  const sendAcademyEmail = useCallback(async (emailAddress: string) => {
-    const { error: functionError } = await supabase.functions.invoke('send-academy-email', {
-      body: {
-        email: emailAddress,
-        name: userName || 'Grower',
-        archetypeId: archetype?.id || 'evolver',
-        archetypeName: archetype?.name || 'The Evolver',
-        primaryGoal: primaryGoal || 'mindset',
-        tzOffset: new Date().getTimezoneOffset(),
-      },
-    });
-    if (functionError) throw functionError;
-  }, [archetype, primaryGoal, userName]);
+  const sendAcademyEmail = useCallback((emailAddress: string) => sendAcademyLesson({
+    email: emailAddress,
+    name: userName || 'Grower',
+    archetypeId: archetype?.id || 'evolver',
+    archetypeName: archetype?.name || 'The Evolver',
+    primaryGoal: primaryGoal || 'mindset',
+    tzOffset: new Date().getTimezoneOffset(),
+  }), [archetype, primaryGoal, userName]);
 
   // If the visitor captured an email after Question 2, finish the sequence
   // server-side after the final archetype is calculated without asking twice.
@@ -53,12 +49,16 @@ export default function LeadCapture() {
     autoSubmitted.current = true;
     setIsLoading(true);
     sendAcademyEmail(userEmail)
-      .catch((sendError) => console.warn('GrowOS Academy delivery failed:', sendError))
+      .catch((sendError) => {
+        console.warn('GrowOS Academy delivery failed:', sendError);
+        setSubscribedToAcademy(false);
+        toast.error(SIGNUP_FAILED);
+      })
       .finally(() => {
         setIsLoading(false);
         setScreen('archetype-reveal');
       });
-  }, [isMidQuiz, userEmail, archetype, subscribedToAcademy, sendAcademyEmail, setScreen]);
+  }, [isMidQuiz, userEmail, archetype, subscribedToAcademy, sendAcademyEmail, setScreen, setSubscribedToAcademy]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,37 +79,41 @@ export default function LeadCapture() {
     const normalizedEmail = trimmedEmail.toLowerCase();
     // The lead endpoint adds the address to the Academy mailing list, so it is only called with consent.
     if (optIn) {
-      const { error: dbError } = await supabase.from('leads').insert({
+      await saveLead({
         email: normalizedEmail,
         name: userName || 'Grower',
         archetype: isMidQuiz ? 'quiz-in-progress' : archetype?.id || 'evolver',
         primary_goal: isMidQuiz ? 'pending' : primaryGoal || 'mindset',
       });
-      if (dbError && !/duplicate|already exists|unique/i.test(dbError.message)) {
-        console.warn('GrowOS Lead Capture: lead storage failed.', dbError);
-      }
     }
 
-    if (optIn) gaEvent('generate_lead', { lead_source: isMidQuiz ? 'quiz_mid' : 'quiz_results' });
-    setUserEmail(normalizedEmail);
-    setSubscribedToAcademy(optIn);
-    setIsLoading(false);
-
     if (isMidQuiz) {
+      if (optIn) gaEvent('generate_lead', { lead_source: 'quiz_mid' });
+      setUserEmail(normalizedEmail);
+      setSubscribedToAcademy(optIn);
+      setIsLoading(false);
       setLeadCaptureStage('results');
       toast.success('Saved. Continue the assessment to reveal your path.');
       setScreen('quiz');
       return;
     }
 
+    autoSubmitted.current = true; // sent here, so the effect above must not send it again
+    let joined = optIn;
     if (optIn) {
       try {
         await sendAcademyEmail(normalizedEmail);
+        gaEvent('generate_lead', { lead_source: 'quiz_results' });
       } catch (sendError) {
         console.warn('GrowOS Academy delivery failed:', sendError);
+        joined = false;
       }
     }
-    toast.success('Blueprint generated. Your result is ready.');
+    setUserEmail(normalizedEmail);
+    setSubscribedToAcademy(joined);
+    setIsLoading(false);
+    if (optIn && !joined) toast.error(SIGNUP_FAILED);
+    else toast.success('Your result is ready.');
     setScreen('archetype-reveal');
   };
 
@@ -132,35 +136,29 @@ export default function LeadCapture() {
         <div className="absolute bottom-1/4 right-1/4 w-72 h-72 rounded-full bg-accent/5 blur-3xl" />
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
+      <div
         className="relative z-10 max-w-md w-full"
       >
         {/* DNA completed header */}
         <div className="text-center mb-8">
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', delay: 0.1 }}
+          <div
             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-xs font-semibold text-primary mb-3"
           >
             <Sparkles className="w-3.5 h-3.5" />
             {isMidQuiz ? 'Your personalized path starts here' : 'Growth DNA Analysis Complete'}
-          </motion.div>
+          </div>
           <h1 className="text-3xl font-heading font-bold text-foreground">
-            {isMidQuiz ? 'Unlock the rest of your assessment' : 'Your Blueprint is Ready!'}
+            {isMidQuiz ? 'Want the free course as well?' : 'Your result is ready'}
           </h1>
           <p className="text-muted-foreground text-sm mt-2 leading-relaxed">
             {isMidQuiz
-              ? <>Enter your email to save your first answers and continue with the remaining questions.</>
-              : <>Hey <span className="text-foreground font-semibold">{userName || 'Grower'}</span>, your assessment is complete. Enter your email to receive the result and optional Academy follow-up.</>}
+              ? <>This step is optional. Leave your email if you want the free 7-day course, or skip it and go on with the questions. Your answers are already saved on this device.</>
+              : <>Hey <span className="text-foreground font-semibold">{userName || 'Grower'}</span>, you can see your result now. Leave your email only if you also want the free 7-day course.</>}
           </p>
         </div>
 
         {/* Lead Capture Form Card */}
-        <div className="glass-card p-6.5 relative overflow-hidden border-border/80">
+        <div className="glass-card p-6 relative overflow-hidden border-border/80">
           <div className="absolute inset-0 bg-gradient-to-br from-primary/3 to-accent/3 pointer-events-none" />
           
           <div className="relative z-10 space-y-5">
@@ -168,13 +166,13 @@ export default function LeadCapture() {
             <div className="space-y-3">
               <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">What you're getting:</p>
               {(isMidQuiz ? [
-                { title: 'Saved quiz progress', desc: 'Your first two answers stay attached to this assessment' },
-                { title: 'Personalized result path', desc: 'Continue to the remaining questions without restarting' },
-                { title: 'Optional Growth Academy', desc: 'Receive practical follow-up emails only with your consent' }
+                { title: 'Free 7-day email course', desc: 'One short lesson a day, matched to your result' },
+                { title: 'Only if you tick the box', desc: 'Without your consent we send you nothing' },
+                { title: 'Easy to stop', desc: 'Every email has a one-click unsubscribe link' }
               ] : [
-                { title: 'Personalized Growth Archetype Card', desc: 'Identify your ultimate superpowers & shadows' },
-                { title: '10-Page Custom Blueprint PDF', desc: 'Step-by-step action guide based on your profile' },
-                { title: '7-Day High-Performance Email Academy', desc: 'Daily science-backed protocols & micro-actions' }
+                { title: 'Your archetype card', desc: 'Your strengths and the habits to watch' },
+                { title: 'Growth report (PDF)', desc: 'Your score, streak and finished stacks. Download it any time from Profile' },
+                { title: '7-day email course', desc: 'One short practical lesson a day, if you tick the box below' }
               ]).map((item, idx) => (
                 <div key={idx} className="flex gap-2.5 items-start">
                   <div className="w-5 h-5 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0 mt-0.5">
@@ -227,10 +225,10 @@ export default function LeadCapture() {
                 </div>
                 <div className="flex-1">
                   <p className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
-                    Join the 7-Day High-Performance Email Academy
+                    Send me the free 7-day course by email
                   </p>
                   <p className="text-[10px] text-muted-foreground mt-0.5 leading-relaxed">
-                    Get daily science-backed lessons tailored to your archetype. Free forever. Unsubscribe anytime.
+                    One short lesson a day, matched to your archetype. Free. Unsubscribe any time.
                   </p>
                 </div>
               </label>
@@ -252,12 +250,12 @@ export default function LeadCapture() {
                 {isLoading ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    Generating Blueprint...
+                    One moment...
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4.5 h-4.5" />
-                    {isMidQuiz ? 'Save & Continue Assessment' : 'Reveal My Archetype & Get Blueprint'}
+                    {isMidQuiz ? 'Continue' : 'Show my result'}
                     <ArrowRight className="w-4.5 h-4.5" />
                   </>
                 )}
@@ -271,7 +269,7 @@ export default function LeadCapture() {
           <button
             onClick={handleSkip}
             disabled={isLoading}
-            className="text-xs text-muted-foreground hover:text-foreground font-medium underline transition-colors"
+            className="min-h-[44px] px-3 text-sm text-foreground/80 hover:text-foreground font-medium underline transition-colors"
           >
             {isMidQuiz ? 'Skip email and continue the assessment' : 'Skip email and just show my results'}
           </button>
@@ -285,7 +283,7 @@ export default function LeadCapture() {
             <span>No spam, unsubscribe with one click</span>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

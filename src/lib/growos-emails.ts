@@ -13,86 +13,86 @@ export const ARCHETYPE_SHADOWS: Record<string, { shadow: string; struggle: strin
   driver: {
     shadow: "push yourself to burnout by neglecting rest and recovery",
     struggle: "working late, skipping lunch, or feeling guilty/anxious when you aren't actively being productive",
-    recommendedAction: "Micro-Meditation (3 mins) to calm your sympathetic nervous system",
+    recommendedAction: "Micro-Meditation (3 mins) to slow down on purpose",
     actionEmoji: "🧘",
-    rationale: "Drivers operate at a high neural frequency. A deliberate 3-minute breath pause shifts your nervous system from fight-or-flight (sympathetic) to rest-and-digest (parasympathetic), lowering cortisol and preventing cognitive drop-offs."
+    rationale: "Drivers often skip rest because it feels unproductive. Three quiet minutes of slow breathing is a small, planned pause, and it is easier to keep than a promise to 'rest more'."
   },
   thinker: {
     shadow: "fall into 'analysis paralysis' and overanalyze things instead of taking action",
     struggle: "researching endlessly, stalling on decisions, or waiting for the 'perfect' plan that doesn't exist",
     recommendedAction: "#1 Priority Commit (1 min) to force immediate action",
     actionEmoji: "🔥",
-    rationale: "Thinkers over-index on planning, which consumes high glucose in the prefrontal cortex. Committing to a single physical micro-action bypasses cognitive loops and builds immediate dopamine-driven momentum."
+    rationale: "Planning can feel like progress. Choosing one task and starting it for a minute gives you something real to react to, which more analysis cannot."
   },
   'flow-seeker': {
     shadow: "lose structure and struggle with consistency once the initial burst of motivation fades",
     struggle: "avoiding routines, skipping days when you don't 'feel' like it, or lacking a clear, structured plan",
     recommendedAction: "Time-Block Builder (3 mins) to lock in simple boundaries",
     actionEmoji: "📋",
-    rationale: "Flow Seekers rely on inspiration, which is biochemically erratic. Building rigid 3-minute morning and evening anchors creates automatic neural pathways, freeing up energy for creativity later."
+    rationale: "Inspiration comes and goes. A fixed three-minute start each morning and evening gives you something that happens even on the flat days."
   },
   phoenix: {
     shadow: "let self-doubt and fear of repeating past setbacks hold you back from taking bold new risks",
     struggle: "hesitating to start, worrying about past failures, or doubting your recovery and resilience",
     recommendedAction: "Affirmation Lock-In (90s) to rebuild your core confidence",
     actionEmoji: "💪",
-    rationale: "Setbacks activate the amygdala, making your brain hyper-vigilant to risk. Affirmations combined with physical posture help rewire this fear loop, promoting neuroplastic safety."
+    rationale: "After a setback it is normal to expect the next one. Saying one true sentence about what you can do, then doing one small thing, gives you fresh evidence to go on."
   },
   explorer: {
     shadow: "scatter your energy across too many interests and fail to build deep momentum",
     struggle: "starting multiple new projects but rarely finishing them, or feeling constantly pulled in ten directions",
     recommendedAction: "#1 Priority Commit (1 min) to focus on a single main objective",
     actionEmoji: "🔥",
-    rationale: "Explorers seek novelty, which floods the brain with brief dopamine spikes. Focusing on one priority trains focus endurance (attention density) and builds long-term neural pathways for completion."
+    rationale: "New ideas are more exciting than half-finished ones. Naming a single priority for the day makes it clear what 'finished' means before the next idea arrives."
   },
   builder: {
     shadow: "become overly rigid and lose spontaneity, playfulness, and joy in your routine",
     struggle: "feeling stressed when schedules shift unexpectedly, or focusing so much on habits that you forget to enjoy the present",
     recommendedAction: "Gratitude Pulse (90s) to shift your focus from systems to appreciation",
     actionEmoji: "🧠",
-    rationale: "Builders automate habits quickly, which can desensitize them to reward. Practicing gratitude stimulates the ventral tegmental area to release natural endorphins, keeping routines feeling fresh."
+    rationale: "When routines run by themselves, it is easy to stop noticing them. Naming three good things brings your attention back to why you built the routine."
   },
   spark: {
     shadow: "burn your energy quickly and struggle with consistency and long-term follow-through",
     struggle: "starting with high excitement but abandoning protocols when they get repetitive, boring, or slow",
     recommendedAction: "Time-Block Builder (3 mins) to anchor your energy in a structured path",
     actionEmoji: "📋",
-    rationale: "Sparks have high baseline excitability but low neural patience. Anchoring your day in structural stacks prevents early exhaustion and allows you to pace your energy productively."
+    rationale: "Starting is your strong side. A small block with a clear end makes it easier to come back tomorrow, when the first excitement has gone."
   },
   seedling: {
     shadow: "feel overwhelmed by how far you have to go and lose patience with your progress",
     struggle: "comparing yourself to advanced performers, doubting your progress, or quitting routines early",
     recommendedAction: "Affirmation Lock-In (90s) to remind yourself that growth is a gradual evolution",
     actionEmoji: "💪",
-    rationale: "New routines trigger cognitive friction. Affirmations build psychological safety, making it easier for the brain to accept growth challenges and lock in baseline consistency."
+    rationale: "Early progress is hard to see. Repeating one honest, realistic sentence keeps the goal in view while the habit is still new."
   },
   sniper: {
     shadow: "tunnel-vision on a single target and neglect other vital dimensions of your life",
     struggle: "neglecting your mental health, physical wellbeing, or relationships in the relentless pursuit of a goal",
     recommendedAction: "Gratitude Pulse (90s) to re-engage with your environment and relationships",
     actionEmoji: "🧠",
-    rationale: "Laser focus suppresses lateral thinking and peripheral awareness. Gratitude forces a broader visual and mental scan, resetting baseline wellness and reducing cognitive isolation."
+    rationale: "When all your attention goes to one target, other things slip without you noticing. Naming three things you are grateful for is a quick look at the rest of your life."
   },
   evolver: {
     shadow: "fall into perfectionism and feel like you are never doing enough or are never 'good enough'",
     struggle: "nitpicking your daily routine, feeling guilty about minor slips, or constantly seeking the next self-help fix",
     recommendedAction: "Micro-Meditation (3 mins) to practice self-acceptance and presence",
     actionEmoji: "🧘",
-    rationale: "Evolvers live in a constant state of perceived deficit. Mindfulness switches your brain from the 'Narrative Network' (ego-critic) to the 'Direct Experience Network' (sensory presence), offering instant relief."
+    rationale: "If nothing ever feels good enough, more improvement will not fix that feeling. Three minutes of simply noticing your breath is practice in not fixing anything."
   },
   guardian: {
     shadow: "stay inside your comfort zone and avoid positive risk-taking or ambition",
     struggle: "shying away from challenges, avoiding uncomfortable choices, or settling for safety over expansion",
     recommendedAction: "Affirmation Lock-In (90s) to build risk-tolerance and bold self-belief",
     actionEmoji: "💪",
-    rationale: "Guardians prioritize safety, which strengthens the brain's avoidance neural pathways. Affirmations focused on agency stimulate the motor cortex, building physical readiness to take action."
+    rationale: "Staying safe is useful until it decides everything. Saying what you want to do, out loud, makes the next small step easier to take."
   },
   alchemist: {
     shadow: "rely on chaos, adrenaline, and crises to motivate you rather than building steady routines",
     struggle: "waiting until the last minute to act, thriving on stress, or struggling with quiet, everyday consistency",
     recommendedAction: "Time-Block Builder (3 mins) to create grounding amidst your creative storm",
     actionEmoji: "📋",
-    rationale: "Alchemists rely on adrenaline to trigger focus. Time-blocking simulates deadlines, letting you tap into structure without needing a crisis to initiate actions."
+    rationale: "If you only start under pressure, a calm day has nothing to push you. A time block gives you a deadline without the crisis."
   },
 };
 
@@ -133,7 +133,7 @@ Open your GrowOS app, run your morning **Gratitude Pulse** stack, and lock in yo
 On a day-to-day basis, this manifests as **{struggle}**.
 
 ### 🚨 THE BOTTLENECK
-When stress increases, you default to this behavior. This is not a defect — it is a consequence of your high-performance drive. But it causes cognitive fatigue and ruins your consistency.
+When stress increases, you default to this behavior. This is not a defect. It is the other side of what you are good at. Noticing it early makes it easier to stay consistent.
 
 ### ⚡ THE MICRO-ACTION
 Today, run the **{recommended_action}** in the app.
@@ -145,7 +145,7 @@ Today, run the **{recommended_action}** in the app.
 {rationale}
 
 ### 🎯 YOUR GROWOS CHALLENGE
-Open your app, complete your **State Check-In**, and execute the recommended reset micro-action to clear cognitive fog.`
+Open your app, complete your **State Check-In**, and do the recommended micro-action.`
   },
   {
     day: 3,
@@ -169,34 +169,34 @@ For example:
 * *"After I close my laptop to end work, I will run the Stress Release stack (2 mins)."*
 
 ### 🔬 THE SCIENCE
-By anchoring a new habit to an existing one, you piggyback on a pre-existing, strong neural pathway in your brain. The existing routine acts as the cue, so the new habit needs less willpower to start.
+The routine you already have acts as the reminder, so the new habit needs less willpower to start.
 
 ### 🎯 YOUR GROWOS CHALLENGE
 Choose your stack, open your dashboard, and write it in your Journal Screen so you commit to it tomorrow morning.`
   },
   {
     day: 4,
-    subject: "How to change your focus/mood in 90 seconds",
+    subject: "A 90-second reset for a low moment",
     badge: "🧠 DAY 4: STATE SHIFT",
     preheader: "State dictates story. Stop trying to think your way out of a bad mood. Change this instead.",
-    rawBody: `Here is a secret from elite performers: **Your physical state dictates your mental story.**
+    rawBody: `**How you sit, move and breathe affects how you feel.**
 
 When you're sitting hunched over, breathing shallowly, your brain tells a story: *"I'm tired, this is hard, I can't focus."*
 
 ### 🚨 THE BOTTLENECK
-You cannot easily think your way out of a bad mood using the same brain that created it. You must change your physiology first.
+It is hard to think your way out of a bad mood. Standing up, moving and breathing more slowly first can make it easier.
 
 ### ⚡ THE MICRO-ACTION
-Try this **90-Second Physiological Shift**:
+Try this **90-second reset**:
 1. Stand up and roll your shoulders back.
 2. Take 3 deep **double-inhales** through your nose (inhale deep, then sniff again quickly), followed by a long, slow sigh out your mouth.
 3. Smile for 5 seconds (yes, even if it feels forced!).
 
 ### 🔬 THE SCIENCE
-The 'double-inhale' (known as the **physiological sigh**) immediately inflates collapsed alveoli in your lungs, dumps carbon dioxide from your blood, and slows your heart rate within a few breaths, signaling safety to your brain.
+A long, slow exhale can help you feel calmer. In a 2023 study, people who practised this kind of sigh for five minutes a day reported a better mood after a month. Three breaths is only a starting point. If you feel dizzy, stop and breathe normally.
 
 ### 🎯 YOUR GROWOS CHALLENGE
-Complete a **State Check-In** in the app now, run this physiological shift, and log your post-shift energy score.`
+Complete a **State Check-In** in the app now, do this reset, and check in again to see if anything changed.`
   },
   {
     day: 5,
@@ -205,22 +205,22 @@ Complete a **State Check-In** in the app now, run this physiological shift, and 
     preheader: "A high-performance morning starts the night before. Try the sleep-prep protocol tonight.",
     rawBody: `How you end your day dictates how you start the next one. 
 
-Most people spend the hour before sleep scrolling on their phones. They stimulate their brains with blue light and dopamine, then wonder why they wake up tired and anxious.
+Most people spend the hour before sleep scrolling on their phones. That makes it easy to go to bed later than planned, with a busy head.
 
 ### 🚨 THE BOTTLENECK
-Going to bed with a high cognitive load prevents deep, restorative delta-wave sleep. You wake up with 'sleep inertia' and struggle to focus.
+When tomorrow's tasks are still running through your head, it is harder to fall asleep.
 
 ### ⚡ THE MICRO-ACTION
 Run this **5-Minute Evening Wind-Down Stack**:
-1. **Day Reflection** (2 mins) — write down 1 small win to boost dopamine.
+1. **Day Reflection** (2 mins) — write down 1 small win from today.
 2. **Stress Release** (2 mins) — take 5 deep breaths, dropping your shoulders.
 3. **Tomorrow Prep** (1 min) — write your top 3 priorities for tomorrow to clear your head.
 
 ### 🔬 THE SCIENCE
-Writing down your priorities before sleep transfers open cognitive tasks from your active working memory onto paper. This reduces sleep-onset latency and allows your brain to rest instead of processing problems.
+Writing tomorrow's list gets it out of your head. In one small sleep-lab study, people who wrote a to-do list before bed fell asleep faster than people who wrote about what they had already done.
 
 ### 🎯 YOUR GROWOS CHALLENGE
-Run the **Evening Stack** in GrowOS tonight before bed to secure a deep, restorative sleep.`
+Run the **Evening Stack** in GrowOS tonight before bed, so tomorrow is easier to start.`
   },
   {
     day: 6,
@@ -232,7 +232,7 @@ Run the **Evening Stack** in GrowOS tonight before bed to secure a deep, restora
 But how do you know you're actually growing?
 
 ### 🚨 THE BOTTLENECK
-Without data, your brain defaults to negative bias. You feel like you're not making progress, even when you are.
+Without a record it is easy to feel you are not making progress, even when you are.
 
 ### ⚡ THE MICRO-ACTION
 Today, open the **Analytics** tab in GrowOS and review:
@@ -241,7 +241,7 @@ Today, open the **Analytics** tab in GrowOS and review:
 3. Your **Daily Streak** counter.
 
 ### 🔬 THE SCIENCE
-Reviewing tracking charts creates a positive neurological feedback loop. Seeing visual progress stimulates the striatum (the brain's reward center), reinforcing the habit loop and making it easier to keep going.
+Research on goals finds that people who regularly check their progress are more likely to reach them. A streak and a chart make that check quick.
 
 ### 🎯 YOUR GROWOS CHALLENGE
 Open the **Analytics Screen** in the app, audit your lowest scoring dimension, and select a protocol to build it up.`
@@ -253,7 +253,7 @@ Open the **Analytics Screen** in the app, audit your lowest scoring dimension, a
     preheader: "Your 7-day growth challenge is complete. What is next? A choice between fading and scaling.",
     rawBody: `Today is Day 7. You've completed the GrowOS introductory challenge.
 
-Over the last week, you've analyzed your archetype, practiced habit stacking, reset your physiology, optimized your sleep, and audited your data.
+Over the last week, you've analyzed your archetype, practiced habit stacking, tried a 90-second reset, planned an evening and looked at your progress.
 
 ### 🚨 THE BOTTLENECK
 Consistency is hard when the initial excitement fades. To stay on track, you need a full cockpit of adaptive growth tools.
@@ -293,7 +293,7 @@ export function generateHtmlEmail(
     struggle: "nitpicking your routines, feeling guilty about minor slips, or always seeking the next fix",
     recommendedAction: "Micro-Meditation (3 mins) to practice self-acceptance and presence",
     actionEmoji: "🧘",
-    rationale: "Minimizing cognitive friction via presence resets your nervous system."
+    rationale: "Three quiet minutes give you a planned pause in the day."
   };
 
   const replacements: Record<string, string> = {
@@ -473,7 +473,7 @@ export function generatePersonalizedEmail(
     struggle: "nitpicking your routines, feeling guilty about minor slips, or always seeking the next fix",
     recommendedAction: "Micro-Meditation (3 mins) to practice self-acceptance and presence",
     actionEmoji: "🧘",
-    rationale: "Minimizing cognitive friction via presence resets your nervous system."
+    rationale: "Three quiet minutes give you a planned pause in the day."
   };
 
   const replacements: Record<string, string> = {

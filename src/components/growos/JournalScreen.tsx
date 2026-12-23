@@ -1,5 +1,4 @@
 import { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
 import { ChevronLeft, Send, Sparkles, Calendar } from 'lucide-react';
 
@@ -49,7 +48,7 @@ export default function JournalScreen() {
   return (
     <div className="min-h-screen pb-24 px-5 pt-6 max-w-md mx-auto">
       <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => setScreen('home')} aria-label="Back to home" className="p-2 rounded-lg bg-secondary text-muted-foreground">
+        <button onClick={() => setScreen('home')} aria-label="Back to home" className="p-3 rounded-lg bg-secondary text-muted-foreground">
           <ChevronLeft className="w-5 h-5" />
         </button>
         <div className="flex-1">
@@ -58,14 +57,12 @@ export default function JournalScreen() {
         </div>
         <div className="flex items-center gap-1.5 bg-primary/10 px-3 py-1.5 rounded-lg">
           <Calendar className="w-3.5 h-3.5 text-primary" />
-          <span className="text-xs font-semibold text-primary">{journalEntries.length} entries</span>
+          <span className="text-xs font-semibold text-primary">{journalEntries.length} {journalEntries.length === 1 ? 'entry' : 'entries'}</span>
         </div>
       </div>
 
       {/* Prompt */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
+      <div
         className="glass-card p-4 mb-4"
       >
         <div className="flex items-center gap-2 mb-2">
@@ -73,18 +70,16 @@ export default function JournalScreen() {
           <span className="text-xs text-primary font-semibold uppercase tracking-wider">Today's Prompt</span>
         </div>
         <p className="text-foreground font-medium italic">"{prompt}"</p>
-      </motion.div>
+      </div>
 
       {/* Entry */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
+      <div
         className="glass-card p-4 mb-4"
       >
         <textarea
           value={entry}
           onChange={e => setEntry(e.target.value)}
+          aria-label="Journal entry"
           placeholder="Write your thoughts..."
           rows={6}
           className="w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none focus:outline-none text-sm leading-relaxed"
@@ -100,7 +95,7 @@ export default function JournalScreen() {
             {saved ? 'Saved! ✓' : 'Save'}
           </button>
         </div>
-      </motion.div>
+      </div>
 
       {/* Previous entries grouped by date */}
       {dateKeys.length > 0 && (
@@ -110,10 +105,8 @@ export default function JournalScreen() {
               <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">{dateKey}</p>
               <div className="space-y-2">
                 {groupedEntries[dateKey].map((e) => (
-                  <motion.div
+                  <div
                     key={e.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
                     className="glass-card p-4"
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -121,7 +114,7 @@ export default function JournalScreen() {
                       {e.mood && <span className="text-sm">{e.mood}</span>}
                     </div>
                     <p className="text-sm text-foreground/80">{e.text}</p>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
             </div>

@@ -82,8 +82,21 @@ export interface RecordInput {
   paymentIntent: string | null; amountTotal: number | null; currency: string | null; livemode: boolean;
 }
 
-/** Store a paid session and grant its entitlements to the license for that e-mail. Idempotent. */
-export async function recordPurchase(db: D1Database, p: RecordInput): Promise<{ license: License; isNew: boolean }> {
+/** Rebuild a license from its purchases that were not refunded. */
+async function recomputeLicense(db: D1Database, licenseId: string): Promise<License | null> {
+  const rest = await db.prepare('SELECT entitlements FROM purchases WHERE license_id=? AND refunded=0').bind(licenseId).all<{ entitlements: string }>();
+  const ent = rest.results.reduce<Entitlement[]>((acc, r) => union(acc, JSON.parse(r.entitlements)), []);
+  const status = ent.length ? 'active' : 'revoked';
+  await db.prepare('UPDATE licenses SET entitlements=?, status=?, updated_at=? WHERE id=?').bind(JSON.stringify(ent), status, Date.now(), licenseId).run();
+  return licenseById(db, licenseId);
+}
+
+/**
+ * Store a paid session and grant its entitlements to the license for that e-mail. Idempotent.
+ * `repaired` = the purchase was stored earlier but its license was never switched on (the database
+ * failed between the two writes). Without the repair every retry would leave a paying buyer locked out.
+ */
+export async function recordPurchase(db: D1Database, p: RecordInput): Promise<{ license: License; isNew: boolean; repaired?: boolean }> {
   const now = Date.now();
   let lic = await licenseByEmail(db, p.email);
   if (!lic) {
@@ -99,8 +112,15 @@ export async function recordPurchase(db: D1Database, p: RecordInput): Promise<{ 
     .bind(p.sessionId, lic.id, p.ref, p.paymentIntent, p.amountTotal, p.currency, JSON.stringify(p.entitlements), p.livemode ? 1 : 0, now)
     .first<{ session_id: string }>();
   if (!inserted) {
-    const owner = await db.prepare('SELECT license_id, refunded FROM purchases WHERE session_id=?').bind(p.sessionId).first<{ license_id: string; refunded: number }>();
-    return { license: (owner && (await licenseById(db, owner.license_id))) || lic, isNew: false };
+    const owner = await db.prepare('SELECT license_id, refunded, entitlements FROM purchases WHERE session_id=?').bind(p.sessionId)
+      .first<{ license_id: string; refunded: number; entitlements: string }>();
+    const current = (owner && (await licenseById(db, owner.license_id))) || lic;
+    const bought: Entitlement[] = owner && !owner.refunded ? JSON.parse(owner.entitlements) : [];
+    if (owner && bought.length && (current.status !== 'active' || bought.some((e) => !current.entitlements.includes(e)))) {
+      const fixed = await recomputeLicense(db, owner.license_id);
+      if (fixed) return { license: fixed, isNew: false, repaired: true };
+    }
+    return { license: current, isNew: false };
   }
   const ent = union(lic.status === 'active' ? lic.entitlements : [], p.entitlements);
   await db.prepare("UPDATE licenses SET entitlements=?, status='active', updated_at=? WHERE id=?").bind(JSON.stringify(ent), now, lic.id).run();
@@ -112,11 +132,7 @@ export async function refundPurchase(db: D1Database, paymentIntent: string): Pro
   const row = await db.prepare('SELECT license_id FROM purchases WHERE payment_intent=?').bind(paymentIntent).first<{ license_id: string }>();
   if (!row) return null;
   await db.prepare('UPDATE purchases SET refunded=1 WHERE payment_intent=?').bind(paymentIntent).run();
-  const rest = await db.prepare('SELECT entitlements FROM purchases WHERE license_id=? AND refunded=0').bind(row.license_id).all<{ entitlements: string }>();
-  const ent = rest.results.reduce<Entitlement[]>((acc, r) => union(acc, JSON.parse(r.entitlements)), []);
-  const status = ent.length ? 'active' : 'revoked';
-  await db.prepare('UPDATE licenses SET entitlements=?, status=?, updated_at=? WHERE id=?').bind(JSON.stringify(ent), status, Date.now(), row.license_id).run();
-  return licenseById(db, row.license_id);
+  return recomputeLicense(db, row.license_id);
 }
 
 export async function markEmailSent(db: D1Database, sessionId: string): Promise<boolean> {

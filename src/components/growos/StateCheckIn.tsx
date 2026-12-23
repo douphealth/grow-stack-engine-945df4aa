@@ -1,104 +1,19 @@
-import { motion } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
-import { MORNING_STACK, EVENING_STACK, MicroAction } from '@/lib/growos-data';
+import { buildStack, goalDimension, MOODS, MOOD_LABELS, stackMinutes } from '@/lib/stack';
 import { Zap } from 'lucide-react';
 
-const MOODS = ['😫', '😔', '😐', '😊', '🔥'];
-
-function buildAdaptiveStack(
-  energy: number,
-  clarity: number,
-  mood: string,
-  timeAvailable: number,
-  isPro: boolean
-): MicroAction[] {
-  const hour = new Date().getHours();
-  const isEvening = hour >= 18;
-
-  // Base pool: use evening stack if late + pro, else morning
-  let pool: MicroAction[] = isEvening && isPro
-    ? [...EVENING_STACK]
-    : [...MORNING_STACK];
-
-  // Priority scoring based on state
-  const scored = pool.map(action => {
-    let score = 10; // base score
-
-    // Low energy → prioritize wellness & mindset, deprioritize productivity
-    if (energy <= 2) {
-      if (action.dimension === 'wellness') score += 5;
-      if (action.dimension === 'mindset') score += 3;
-      if (action.dimension === 'productivity') score -= 3;
-      if (action.dimension === 'focus') score -= 2;
-    }
-
-    // High energy → prioritize productivity & focus
-    if (energy >= 4) {
-      if (action.dimension === 'productivity') score += 4;
-      if (action.dimension === 'focus') score += 3;
-    }
-
-    // Low clarity → boost mindset & wellness
-    if (clarity <= 2) {
-      if (action.dimension === 'mindset') score += 4;
-      if (action.dimension === 'wellness') score += 3;
-      if (action.dimension === 'focus') score -= 2;
-    }
-
-    // High clarity → boost focus & productivity
-    if (clarity >= 4) {
-      if (action.dimension === 'focus') score += 4;
-      if (action.dimension === 'productivity') score += 2;
-    }
-
-    // Mood-based adjustments
-    const moodIndex = MOODS.indexOf(mood);
-    if (moodIndex <= 1) {
-      // Low mood → more confidence & wellness
-      if (action.dimension === 'confidence') score += 5;
-      if (action.dimension === 'wellness') score += 3;
-    }
-    if (moodIndex >= 3) {
-      // Good mood → channel into productivity & habits
-      if (action.dimension === 'habits') score += 3;
-      if (action.dimension === 'productivity') score += 2;
-    }
-
-    return { action, score };
-  });
-
-  // Sort by score descending
-  scored.sort((a, b) => b.score - a.score);
-
-  // Fit within time budget
-  let totalTime = 0;
-  const adapted: MicroAction[] = [];
-  for (const { action } of scored) {
-    if (totalTime + action.durationSeconds <= timeAvailable * 60) {
-      adapted.push(action);
-      totalTime += action.durationSeconds;
-    }
-  }
-
-  // Always return at least 1 action
-  return adapted.length > 0 ? adapted : [pool[0]];
-}
-
 export default function StateCheckIn({ onComplete }: { onComplete: () => void }) {
-  const { energy, setEnergy, clarity, setClarity, mood, setMood, timeAvailable, setTimeAvailable, setCurrentStack, setHasCheckedIn, isPro } = useGrowOS();
+  const { energy, setEnergy, clarity, setClarity, mood, setMood, timeAvailable, setTimeAvailable, setCurrentStack, primaryGoal } = useGrowOS();
+  const preview = buildStack({ energy, clarity, mood, timeAvailable, goal: primaryGoal });
+  const goal = goalDimension(primaryGoal);
 
   const handleStart = () => {
-    const adapted = buildAdaptiveStack(energy, clarity, mood, timeAvailable, isPro);
-    setCurrentStack(adapted);
-    setHasCheckedIn(true);
+    setCurrentStack(preview);
     onComplete();
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -30 }}
+    <div
       className="glass-card p-6 space-y-6"
     >
       <div className="text-center">
@@ -113,7 +28,7 @@ export default function StateCheckIn({ onComplete }: { onComplete: () => void })
           <span className="text-sm text-primary font-semibold">{energy}/5</span>
         </div>
         <input
-          type="range" min={1} max={5} value={energy}
+          type="range" min={1} max={5} value={energy} aria-label="Energy level"
           onChange={e => setEnergy(Number(e.target.value))}
           className="w-full h-2 rounded-full appearance-none bg-secondary cursor-pointer accent-primary [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
         />
@@ -129,7 +44,7 @@ export default function StateCheckIn({ onComplete }: { onComplete: () => void })
           <span className="text-sm text-primary font-semibold">{clarity}/5</span>
         </div>
         <input
-          type="range" min={1} max={5} value={clarity}
+          type="range" min={1} max={5} value={clarity} aria-label="Mental clarity"
           onChange={e => setClarity(Number(e.target.value))}
           className="w-full h-2 rounded-full appearance-none bg-secondary cursor-pointer accent-primary [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
         />
@@ -142,10 +57,12 @@ export default function StateCheckIn({ onComplete }: { onComplete: () => void })
       <div>
         <span className="text-sm font-medium text-foreground block mb-3">😊 Mood</span>
         <div className="flex justify-between">
-          {MOODS.map(m => (
+          {MOODS.map((m, i) => (
             <button
               key={m}
               onClick={() => setMood(m)}
+              aria-label={MOOD_LABELS[i]}
+              aria-pressed={mood === m}
               className={`text-3xl p-2 rounded-xl transition-all ${mood === m ? 'bg-primary/20 scale-110' : 'hover:bg-secondary'}`}
             >
               {m}
@@ -162,6 +79,7 @@ export default function StateCheckIn({ onComplete }: { onComplete: () => void })
             <button
               key={t}
               onClick={() => setTimeAvailable(t)}
+              aria-pressed={timeAvailable === t}
               className={`py-2.5 rounded-lg text-sm font-semibold transition-all ${
                 timeAvailable === t ? 'gradient-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
@@ -172,15 +90,11 @@ export default function StateCheckIn({ onComplete }: { onComplete: () => void })
         </div>
       </div>
 
-      {/* AI adaptation preview */}
-      <div className="bg-primary/5 rounded-xl p-3 border border-primary/10">
-        <p className="text-xs text-primary font-medium mb-1">🤖 AI Adaptation Preview</p>
-        <p className="text-xs text-muted-foreground">
-          {energy <= 2 ? 'Low energy detected → prioritizing wellness & mindset actions' :
-           energy >= 4 ? 'High energy → adding productivity & focus challenges' :
-           'Balanced energy → well-rounded stack'}
-          {clarity <= 2 ? ' • Foggy mind → extra clarity exercises' : ''}
-        </p>
+      {/* Live preview: exactly the stack the button creates */}
+      <div className="bg-primary/5 rounded-xl p-3 border border-primary/10" aria-live="polite">
+        <p className="text-xs text-primary font-semibold mb-1">Your stack: {preview.length} actions, {stackMinutes(preview)} min</p>
+        <p className="text-xs text-foreground/75">{preview.map(a => a.title).join(' • ')}</p>
+        {goal && <p className="text-xs text-foreground/75 mt-1">Weighted towards your goal: {goal}.</p>}
       </div>
 
       <button
@@ -190,6 +104,6 @@ export default function StateCheckIn({ onComplete }: { onComplete: () => void })
         <Zap className="w-5 h-5" />
         Generate My Growth Stack
       </button>
-    </motion.div>
+    </div>
   );
 }
