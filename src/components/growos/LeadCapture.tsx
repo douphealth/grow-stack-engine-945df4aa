@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gaEvent } from '@/lib/ga';
-import { motion } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
-import { supabase } from '@/integrations/supabase/client';
+import { saveLead, sendAcademyLesson } from '@/lib/academy-api';
 import { Mail, ArrowRight, Shield, Sparkles, Check, Loader2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
+
+const SIGNUP_FAILED = 'Your result is ready, but the e-mail course could not be set up. You can join again from the Academy tab.';
 
 export default function LeadCapture() {
   const {
@@ -32,19 +33,14 @@ export default function LeadCapture() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
   };
 
-  const sendAcademyEmail = useCallback(async (emailAddress: string) => {
-    const { error: functionError } = await supabase.functions.invoke('send-academy-email', {
-      body: {
-        email: emailAddress,
-        name: userName || 'Grower',
-        archetypeId: archetype?.id || 'evolver',
-        archetypeName: archetype?.name || 'The Evolver',
-        primaryGoal: primaryGoal || 'mindset',
-        tzOffset: new Date().getTimezoneOffset(),
-      },
-    });
-    if (functionError) throw functionError;
-  }, [archetype, primaryGoal, userName]);
+  const sendAcademyEmail = useCallback((emailAddress: string) => sendAcademyLesson({
+    email: emailAddress,
+    name: userName || 'Grower',
+    archetypeId: archetype?.id || 'evolver',
+    archetypeName: archetype?.name || 'The Evolver',
+    primaryGoal: primaryGoal || 'mindset',
+    tzOffset: new Date().getTimezoneOffset(),
+  }), [archetype, primaryGoal, userName]);
 
   // If the visitor captured an email after Question 2, finish the sequence
   // server-side after the final archetype is calculated without asking twice.
@@ -53,12 +49,16 @@ export default function LeadCapture() {
     autoSubmitted.current = true;
     setIsLoading(true);
     sendAcademyEmail(userEmail)
-      .catch((sendError) => console.warn('GrowOS Academy delivery failed:', sendError))
+      .catch((sendError) => {
+        console.warn('GrowOS Academy delivery failed:', sendError);
+        setSubscribedToAcademy(false);
+        toast.error(SIGNUP_FAILED);
+      })
       .finally(() => {
         setIsLoading(false);
         setScreen('archetype-reveal');
       });
-  }, [isMidQuiz, userEmail, archetype, subscribedToAcademy, sendAcademyEmail, setScreen]);
+  }, [isMidQuiz, userEmail, archetype, subscribedToAcademy, sendAcademyEmail, setScreen, setSubscribedToAcademy]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,37 +79,41 @@ export default function LeadCapture() {
     const normalizedEmail = trimmedEmail.toLowerCase();
     // The lead endpoint adds the address to the Academy mailing list, so it is only called with consent.
     if (optIn) {
-      const { error: dbError } = await supabase.from('leads').insert({
+      await saveLead({
         email: normalizedEmail,
         name: userName || 'Grower',
         archetype: isMidQuiz ? 'quiz-in-progress' : archetype?.id || 'evolver',
         primary_goal: isMidQuiz ? 'pending' : primaryGoal || 'mindset',
       });
-      if (dbError && !/duplicate|already exists|unique/i.test(dbError.message)) {
-        console.warn('GrowOS Lead Capture: lead storage failed.', dbError);
-      }
     }
 
-    if (optIn) gaEvent('generate_lead', { lead_source: isMidQuiz ? 'quiz_mid' : 'quiz_results' });
-    setUserEmail(normalizedEmail);
-    setSubscribedToAcademy(optIn);
-    setIsLoading(false);
-
     if (isMidQuiz) {
+      if (optIn) gaEvent('generate_lead', { lead_source: 'quiz_mid' });
+      setUserEmail(normalizedEmail);
+      setSubscribedToAcademy(optIn);
+      setIsLoading(false);
       setLeadCaptureStage('results');
       toast.success('Saved. Continue the assessment to reveal your path.');
       setScreen('quiz');
       return;
     }
 
+    autoSubmitted.current = true; // sent here, so the effect above must not send it again
+    let joined = optIn;
     if (optIn) {
       try {
         await sendAcademyEmail(normalizedEmail);
+        gaEvent('generate_lead', { lead_source: 'quiz_results' });
       } catch (sendError) {
         console.warn('GrowOS Academy delivery failed:', sendError);
+        joined = false;
       }
     }
-    toast.success('Blueprint generated. Your result is ready.');
+    setUserEmail(normalizedEmail);
+    setSubscribedToAcademy(joined);
+    setIsLoading(false);
+    if (optIn && !joined) toast.error(SIGNUP_FAILED);
+    else toast.success('Blueprint generated. Your result is ready.');
     setScreen('archetype-reveal');
   };
 
@@ -132,23 +136,17 @@ export default function LeadCapture() {
         <div className="absolute bottom-1/4 right-1/4 w-72 h-72 rounded-full bg-accent/5 blur-3xl" />
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
+      <div
         className="relative z-10 max-w-md w-full"
       >
         {/* DNA completed header */}
         <div className="text-center mb-8">
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', delay: 0.1 }}
+          <div
             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-xs font-semibold text-primary mb-3"
           >
             <Sparkles className="w-3.5 h-3.5" />
             {isMidQuiz ? 'Your personalized path starts here' : 'Growth DNA Analysis Complete'}
-          </motion.div>
+          </div>
           <h1 className="text-3xl font-heading font-bold text-foreground">
             {isMidQuiz ? 'Unlock the rest of your assessment' : 'Your Blueprint is Ready!'}
           </h1>
@@ -285,7 +283,7 @@ export default function LeadCapture() {
             <span>No spam, unsubscribe with one click</span>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

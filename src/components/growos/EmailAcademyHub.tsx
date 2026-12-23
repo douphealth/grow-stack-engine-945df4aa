@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { gaEvent } from '@/lib/ga';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useGrowOS } from '@/lib/growos-context';
 import { generatePersonalizedEmail, EMAIL_TEMPLATES } from '@/lib/growos-emails';
-import { supabase } from '@/integrations/supabase/client';
+import { saveLead, sendAcademyLesson } from '@/lib/academy-api';
 import { ChevronLeft, Mail, MailOpen, Copy, Check, Sparkles, User, Calendar, Play, Crown, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -60,22 +59,21 @@ export default function EmailAcademyHub() {
     }
 
     setIsSubscribing(true);
+    const email = trimmed.toLowerCase();
+    const name = userName || 'Grower';
+    await saveLead({ email, name, archetype: archetype?.id || 'evolver', primary_goal: primaryGoal || 'mindset' });
+    // Day 1 e-mail plus the schedule. The server ignores repeats, so trying again after a failure is safe.
     try {
-      await supabase
-        .from('leads' as any)
-        .insert({
-          email: trimmed.toLowerCase(),
-          name: userName || 'Grower',
-          archetype: archetype?.id || 'evolver',
-          primary_goal: primaryGoal || 'mindset',
-        });
+      await sendAcademyLesson({
+        email, name, archetypeId: archetype?.id || 'evolver', archetypeName: archetype?.name || 'The Evolver',
+        primaryGoal: primaryGoal || 'mindset', tzOffset: new Date().getTimezoneOffset(),
+      });
     } catch (err) {
-      console.warn('Supabase insert failed. Saving locally.', err);
+      console.warn('GrowOS Academy delivery failed:', err);
+      setIsSubscribing(false);
+      toast.error('We could not sign you up. Please try again in a minute.');
+      return;
     }
-    // Day 1 welcome e-mail (Pages Function /functions/v1/send-academy-email); the lesson is in the app either way.
-    supabase.functions.invoke('send-academy-email', {
-      body: { email: trimmed.toLowerCase(), name: userName || 'Grower', archetypeId: archetype?.id || 'evolver', archetypeName: archetype?.name || 'The Evolver', primaryGoal: primaryGoal || 'mindset', tzOffset: new Date().getTimezoneOffset() },
-    }).catch((err) => console.warn('GrowOS Academy delivery failed:', err));
 
     gaEvent('generate_lead', { lead_source: 'academy' });
     setUserEmail(trimmed.toLowerCase());
@@ -179,9 +177,7 @@ export default function EmailAcademyHub() {
 
       {/* UNSUBSCRIBED PROMO STATE */}
       {!subscribedToAcademy ? (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
           className="flex-1 flex flex-col justify-center text-center space-y-6 py-10"
         >
           <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto text-3xl">
@@ -224,7 +220,7 @@ export default function EmailAcademyHub() {
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
-        </motion.div>
+        </div>
       ) : (
         /* EMAIL CLIENT SIMULATOR UI */
         <div className="flex-1 flex flex-col space-y-4 min-h-0">
@@ -267,8 +263,7 @@ export default function EmailAcademyHub() {
                       )}
                     </div>
                     {isSelected && (
-                      <motion.div
-                        layoutId="activeTabIndicator"
+                      <div
                         className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary"
                       />
                     )}

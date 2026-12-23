@@ -12,81 +12,56 @@ interface QuickBreathingResetProps {
 type BreathPhase = 'idle' | 'inhale' | 'hold-in' | 'exhale' | 'hold-out' | 'complete';
 
 export default function QuickBreathingReset({ onClose }: QuickBreathingResetProps) {
-  const { growthScore, setGrowthScore, logDailyCompletion } = useGrowOS();
-  const [phase, setPhase] = useState<BreathPhase>('idle');
-  const [round, setRound] = useState(1);
-  const [secondsLeft, setSecondsLeft] = useState(4);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const { growthScore, setGrowthScore } = useGrowOS();
+  const [session, setSession] = useState<'idle' | 'running' | 'complete'>('idle');
+  const [elapsed, setElapsed] = useState(0);
+  const finished = useRef(false);
 
   const phaseDuration = 4; // 4 seconds per box phase
-  const maxRounds = 4;     // 4 rounds total (~64 seconds)
+  const maxRounds = 4;     // 4 rounds total (64 seconds)
+  const total = phaseDuration * 4 * maxRounds;
 
-  // Start breathing cycle
+  // Everything shown is derived from the clock, so a throttled tab cannot drift.
+  const step = Math.floor(elapsed / phaseDuration);
+  const phase: BreathPhase = session !== 'running' ? session : (['inhale', 'hold-in', 'exhale', 'hold-out'] as const)[step % 4];
+  const round = Math.min(maxRounds, Math.floor(step / 4) + 1);
+  const secondsLeft = phaseDuration - (elapsed % phaseDuration);
+
   const startSession = () => {
-    setPhase('inhale');
-    setRound(1);
-    setSecondsLeft(phaseDuration);
+    finished.current = false;
+    setElapsed(0);
+    setSession('running');
     haptic(50);
   };
 
-  // Run the countdown timer and handle phase transition loops
   useEffect(() => {
-    if (phase === 'idle' || phase === 'complete') {
-      if (timerRef.current) clearInterval(timerRef.current);
-      return;
-    }
+    if (session !== 'running') return;
+    const startedAt = Date.now();
+    const id = setInterval(() => {
+      const s = Math.floor((Date.now() - startedAt) / 1000);
+      if (s < total) { setElapsed(s); return; }
+      clearInterval(id);
+      setSession('complete');
+    }, 200);
+    return () => clearInterval(id);
+  }, [session, total]);
 
-    timerRef.current = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          // Trigger transition vibration
-          haptic([30]);
+  useEffect(() => { if (session === 'running') haptic(30); }, [step, session]);
 
-          // Move to next phase in the Box Breathing cycle
-          setPhase((currentPhase) => {
-            switch (currentPhase) {
-              case 'inhale':
-                return 'hold-in';
-              case 'hold-in':
-                return 'exhale';
-              case 'exhale':
-                return 'hold-out';
-              case 'hold-out':
-                // Check if we need to loop to the next round or complete
-                if (round < maxRounds) {
-                  setRound((r) => r + 1);
-                  return 'inhale';
-                } else {
-                  handleCompletion();
-                  return 'complete';
-                }
-              default:
-                return 'idle';
-            }
-          });
-          return phaseDuration;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [phase, round]);
-
-  const handleCompletion = () => {
+  // Points only: a breathing break is not the daily stack, so it must not mark the day as done.
+  useEffect(() => {
+    if (session !== 'complete' || finished.current) return;
+    finished.current = true;
     haptic([100, 50, 100]);
-    // Add 5 points to the growth score
     setGrowthScore(growthScore + 5);
-    // Log completion
-    try {
-      logDailyCompletion(5);
-    } catch (e) {
-      console.warn('Logging breathing score failed:', e);
-    }
-    toast.success('Breathing reset complete! Focus restored. 🧘');
-  };
+    toast.success('Breathing reset complete.');
+  }, [session, growthScore, setGrowthScore]);
 
   // Get instructional text and circle scaling depending on phase
   const getPhaseConfig = () => {
@@ -94,7 +69,7 @@ export default function QuickBreathingReset({ onClose }: QuickBreathingResetProp
       case 'inhale':
         return {
           text: 'Inhale Deeply',
-          instruction: 'Expand your belly, draw in oxygen',
+          instruction: 'Through your nose, let your belly rise',
           emoji: '🌬️',
           scale: 1.5,
           color: 'from-emerald-500/20 to-teal-500/30 border-emerald-500',
@@ -102,7 +77,7 @@ export default function QuickBreathingReset({ onClose }: QuickBreathingResetProp
       case 'hold-in':
         return {
           text: 'Hold Breath',
-          instruction: 'Let oxygen saturate your bloodstream',
+          instruction: 'Stay relaxed, shoulders down',
           emoji: '🧘',
           scale: 1.5,
           color: 'from-amber-500/20 to-orange-500/30 border-amber-500',
@@ -110,7 +85,7 @@ export default function QuickBreathingReset({ onClose }: QuickBreathingResetProp
       case 'exhale':
         return {
           text: 'Exhale Slowly',
-          instruction: 'Release stress, let go of tension',
+          instruction: 'Slowly, through your mouth',
           emoji: '💨',
           scale: 0.85,
           color: 'from-sky-500/20 to-blue-500/30 border-sky-500',
@@ -118,7 +93,7 @@ export default function QuickBreathingReset({ onClose }: QuickBreathingResetProp
       case 'hold-out':
         return {
           text: 'Rest Empty',
-          instruction: 'Enjoy the absolute stillness',
+          instruction: 'Wait gently before the next breath',
           emoji: '✨',
           scale: 0.85,
           color: 'from-indigo-500/20 to-violet-500/30 border-indigo-500',
@@ -126,7 +101,7 @@ export default function QuickBreathingReset({ onClose }: QuickBreathingResetProp
       default:
         return {
           text: 'Ready to Reset?',
-          instruction: '60 seconds to calm your amygdala & boost focus',
+          instruction: 'About a minute of slow, even breathing',
           emoji: '🧠',
           scale: 1.0,
           color: 'from-primary/10 to-accent/15 border-primary/40',
@@ -137,10 +112,12 @@ export default function QuickBreathingReset({ onClose }: QuickBreathingResetProp
   const config = getPhaseConfig();
 
   return (
-    <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-2xl flex flex-col items-center justify-center p-6 select-none">
+    <div role="dialog" aria-modal="true" aria-label="Box breathing" className="fixed inset-0 z-50 bg-background/95 backdrop-blur-2xl flex flex-col items-center justify-center p-6 select-none">
       {/* Top closing option */}
       <button 
-        onClick={onClose} 
+        onClick={onClose}
+        autoFocus
+        aria-label="Close breathing exercise"
         className="absolute top-6 right-6 p-3 rounded-full bg-secondary/80 text-muted-foreground hover:text-foreground transition-all"
       >
         <X className="w-5 h-5" />
@@ -152,10 +129,10 @@ export default function QuickBreathingReset({ onClose }: QuickBreathingResetProp
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/15 border border-primary/20 text-xs font-semibold text-primary mb-2">
             <Brain className="w-3.5 h-3.5" />
-            Autonomic Reset
+            Breathing break
           </div>
           <h2 className="text-2xl font-heading font-bold text-foreground">Box Breathing Reset</h2>
-          <p className="text-xs text-muted-foreground mt-1">4-4-4-4 Resynchronization Protocol</p>
+          <p className="text-xs text-muted-foreground mt-1">In 4, hold 4, out 4, hold 4. Stop if you feel dizzy.</p>
         </div>
 
         {phase !== 'idle' && phase !== 'complete' && (
@@ -253,8 +230,8 @@ export default function QuickBreathingReset({ onClose }: QuickBreathingResetProp
                   <Trophy className="w-5 h-5 text-primary" />
                 </div>
                 <div className="text-left">
-                  <h4 className="font-heading font-bold text-foreground text-sm">Resynchronized!</h4>
-                  <p className="text-xs text-primary font-semibold">+5 Growth Score Logged</p>
+                  <h4 className="font-heading font-bold text-foreground text-sm">Well done</h4>
+                  <p className="text-xs text-primary font-semibold">+5 Growth Score</p>
                 </div>
               </div>
               
@@ -270,8 +247,7 @@ export default function QuickBreathingReset({ onClose }: QuickBreathingResetProp
           {phase !== 'idle' && phase !== 'complete' && (
             <button
               onClick={() => {
-                if (timerRef.current) clearInterval(timerRef.current);
-                setPhase('idle');
+                setSession('idle');
               }}
               className="w-full py-3 rounded-xl bg-secondary/50 text-muted-foreground font-semibold hover:text-foreground text-xs transition-all"
             >

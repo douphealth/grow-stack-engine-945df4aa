@@ -1,81 +1,79 @@
 import { haptic } from '@/lib/utils';
-import { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useEffect, useRef } from 'react';
 import { useGrowOS } from '@/lib/growos-context';
-import { getDimensionColor, getDimensionBg } from '@/lib/growos-data';
+import { EVENING_STACK, getDimensionColor, getDimensionBg, type MicroAction } from '@/lib/growos-data';
 import { X, ChevronRight, Check, Pause, Play, RotateCcw, Share2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { generateStreakCard, shareToNative } from '@/lib/share-cards';
 
-export default function StackExecution() {
+export default function StackExecution({ evening = false }: { evening?: boolean }) {
   const {
-    currentStack, setScreen, setGrowthScore, growthScore,
-    streak, userName, logDailyCompletion, completedToday
+    currentStack: dayStack, setScreen, growthScore, streak, userName, logDailyCompletion, completedToday, completeEvening, eveningDone,
   } = useGrowOS();
+  // Keep the stack this session started with, even if the day changes while it runs.
+  const [currentStack] = useState<MicroAction[]>(() => (evening ? EVENING_STACK : dayStack));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [timeLeft, setTimeLeft] = useState(currentStack[0]?.durationSeconds || 60);
   const [isRunning, setIsRunning] = useState(false);
-  const [isComplete, setIsComplete] = useState(false);
-  const [direction, setDirection] = useState(1);
+  const [done, setDone] = useState<MicroAction[]>([]);
+  const [result, setResult] = useState<{ done: number; points: number } | null>(null);
+  const endsAt = useRef(0);
 
   const action = currentStack[currentIndex];
-  const progress = ((currentIndex) / currentStack.length) * 100;
-  const scoreToAdd = Math.max(10, currentStack.length * 5);
+  const progress = (currentIndex / currentStack.length) * 100;
 
+  // The clock is the source of truth, so the timer stays right when the browser slows the tab down.
   useEffect(() => {
-    if (!isRunning || timeLeft <= 0) return;
-    const timer = setInterval(() => setTimeLeft(t => t - 1), 1000);
+    if (!isRunning) return;
+    endsAt.current = Date.now() + timeLeft * 1000;
+    const timer = setInterval(() => setTimeLeft(Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000))), 250);
     return () => clearInterval(timer);
-  }, [isRunning, timeLeft]);
+    // timeLeft is only the starting point here; restart when the action or the running state changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRunning, currentIndex]);
 
   useEffect(() => {
-    if (timeLeft <= 0 && isRunning) {
-      handleNext();
-    }
+    if (timeLeft <= 0 && isRunning) goNext(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft, isRunning]);
 
-  const handleNext = useCallback(() => {
-    haptic(100);
+  // Keep the screen on while a timer runs (phones), where the browser supports it.
+  useEffect(() => {
+    if (!isRunning || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let stopped = false;
+    navigator.wakeLock.request('screen').then((l) => { if (stopped) void l.release(); else lock = l; }).catch(() => undefined);
+    return () => { stopped = true; void lock?.release().catch(() => undefined); };
+  }, [isRunning]);
 
+  const resetTimer = () => {
+    setTimeLeft(action.durationSeconds);
+    endsAt.current = Date.now() + action.durationSeconds * 1000;
+    haptic(50);
+  };
+
+  const goNext = (finishedAction: boolean) => {
+    const nowDone = finishedAction ? [...done, action] : done;
+    setDone(nowDone);
+    haptic(finishedAction ? 100 : 30);
     if (currentIndex < currentStack.length - 1) {
-      setDirection(1);
-      setCurrentIndex(i => i + 1);
-      setTimeLeft(currentStack[currentIndex + 1].durationSeconds);
-      setIsRunning(true);
-    } else {
-      setIsComplete(true);
-      setIsRunning(false);
-
-      // Use logDailyCompletion for proper date-aware tracking
-      if (!completedToday) {
-        setGrowthScore(growthScore + scoreToAdd);
-        logDailyCompletion(scoreToAdd);
-      }
-
-      // Celebration confetti
-      haptic(300);
-      const duration = 3000;
-      const end = Date.now() + duration;
-      const frame = () => {
-        confetti({
-          particleCount: 3,
-          angle: 60,
-          spread: 55,
-          origin: { x: 0 },
-          colors: ['#10b981', '#f59e0b', '#3b82f6'],
-        });
-        confetti({
-          particleCount: 3,
-          angle: 120,
-          spread: 55,
-          origin: { x: 1 },
-          colors: ['#10b981', '#f59e0b', '#8b5cf6'],
-        });
-        if (Date.now() < end) requestAnimationFrame(frame);
-      };
-      frame();
+      const next = currentStack[currentIndex + 1].durationSeconds;
+      setCurrentIndex(currentIndex + 1);
+      setTimeLeft(next);
+      endsAt.current = Date.now() + next * 1000;
+      return;
     }
-  }, [currentIndex, currentStack, growthScore, scoreToAdd, completedToday]);
+    setIsRunning(false);
+    // Skipped actions earn nothing; a stack with every action skipped does not count as a day.
+    const alreadyLogged = evening ? eveningDone : completedToday;
+    const points = nowDone.length === 0 || alreadyLogged ? 0 : evening ? 10 : Math.max(10, nowDone.length * 5);
+    if (points > 0) { if (evening) completeEvening(); else logDailyCompletion(points, nowDone); }
+    setResult({ done: nowDone.length, points });
+    if (nowDone.length > 0) {
+      haptic(300);
+      [0.1, 0.9].forEach((x) => confetti({ particleCount: 60, spread: 70, origin: { x, y: 0.7 }, colors: ['#10b981', '#f59e0b', '#3b82f6'], disableForReducedMotion: true }));
+    }
+  };
 
   const formatTime = (s: number) => {
     const m = Math.floor(s / 60);
@@ -85,84 +83,43 @@ export default function StackExecution() {
 
   const timerProgress = action ? ((action.durationSeconds - timeLeft) / action.durationSeconds) * 100 : 0;
 
-  if (isComplete) {
+  if (result) {
+    const nothing = result.done === 0;
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center px-6">
-        <motion.div
-          initial={{ scale: 0.5, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 200 }}
-          className="text-center"
-        >
-          <motion.span
-            initial={{ scale: 0, rotate: -180 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ delay: 0.3, type: 'spring' }}
-            className="text-8xl block mb-6"
-          >
-            🎉
-          </motion.span>
-          <h2 className="text-3xl font-heading font-bold text-foreground mb-2">Stack Complete!</h2>
-          <p className="text-muted-foreground mb-1">You crushed {currentStack.length} micro-actions</p>
-          {!completedToday ? (
-            <>
-              <motion.p
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ delay: 0.5, type: 'spring' }}
-                className="text-2xl font-heading font-bold text-primary mb-2"
-              >
-                +{scoreToAdd} Growth Score
-              </motion.p>
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.7 }}
-                className="text-accent font-semibold mb-8"
-              >
-                🔥 {streak + 1} day streak!
-              </motion.p>
-            </>
-          ) : (
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.5 }}
-              className="text-primary font-semibold mb-8"
-            >
-              ✅ Already logged today — great consistency!
-            </motion.p>
-          )}
-
-          <div className="space-y-3 w-full max-w-xs">
+      <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
+        <span className="text-7xl block mb-5" aria-hidden>{nothing ? '👋' : '🎉'}</span>
+        <h1 className="text-3xl font-heading font-bold text-foreground mb-2">{nothing ? 'No problem' : evening ? 'Evening done' : 'Stack complete'}</h1>
+        <p className="text-foreground/75 mb-3">
+          {nothing ? 'You skipped every action, so today is still open. Come back when you have a few minutes.'
+            : `You finished ${result.done} of ${currentStack.length} micro-actions.`}
+        </p>
+        {result.points > 0 && (
+          <p className="mb-8">
+            <span className="block text-2xl font-heading font-bold text-primary">+{result.points} Growth Score</span>
+            <span className="block text-accent font-semibold">🔥 {streak} day streak</span>
+          </p>
+        )}
+        {!nothing && result.points === 0 && <p className="mb-8 text-sm text-foreground/75">Today was already counted, so your score stays the same.</p>}
+        <div className="space-y-3 w-full max-w-xs mt-2">
+          {!nothing && (
             <button
               onClick={async () => {
+                const text = `I finished my GrowOS stack today: ${result.done} micro-actions.`;
                 try {
-                  const blob = await generateStreakCard(userName, streak + 1, growthScore + scoreToAdd);
-                  await shareToNative(blob, 'Growth Stack Complete! 🎉', `I just completed my GrowOS Growth Stack — ${currentStack.length} micro-actions! 🚀`);
-                } catch (e) {
-                  if (navigator.share) {
-                    navigator.share({
-                      title: 'Growth Stack Complete! 🎉',
-                      text: `I just completed my GrowOS Growth Stack — ${currentStack.length} micro-actions to level up! 🚀`,
-                      url: 'https://gearuptogrow.com',
-                    });
-                  }
+                  await shareToNative(await generateStreakCard(userName, streak, growthScore), 'Growth Stack Complete!', text);
+                } catch {
+                  navigator.share?.({ title: 'Growth Stack Complete!', text, url: 'https://grow-plan.gearuptogrow.com' }).catch(() => undefined);
                 }
               }}
-              className="w-full py-3 rounded-xl bg-secondary text-foreground font-medium flex items-center justify-center gap-2 hover:bg-secondary/80 transition-all"
+              className="w-full min-h-[48px] rounded-xl bg-secondary text-foreground font-medium flex items-center justify-center gap-2"
             >
-              <Share2 className="w-4 h-4" />
-              Share Achievement ✨
+              <Share2 className="w-4 h-4" aria-hidden /> Share
             </button>
-            <button
-              onClick={() => setScreen('home')}
-              className="w-full py-3.5 rounded-xl gradient-primary text-primary-foreground font-heading font-semibold glow-primary"
-            >
-              Back to Home
-            </button>
-          </div>
-        </motion.div>
+          )}
+          <button onClick={() => setScreen('home')} className="w-full min-h-[48px] rounded-xl gradient-primary text-primary-foreground font-heading font-semibold">
+            Back to Home
+          </button>
+        </div>
       </div>
     );
   }
@@ -173,15 +130,15 @@ export default function StackExecution() {
     <div className="min-h-screen flex flex-col relative">
       {/* Header */}
       <div className="flex items-center justify-between p-4">
-        <button onClick={() => setScreen('home')} aria-label="Close stack and go home" className="p-2 rounded-lg bg-secondary/50 text-muted-foreground">
+        <button onClick={() => setScreen('home')} aria-label="Close stack and go home" className="p-3 rounded-lg bg-secondary/50 text-muted-foreground">
           <X className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">{currentIndex + 1}/{currentStack.length}</span>
         </div>
         <button
-          onClick={handleNext}
-          className="text-sm text-primary font-medium flex items-center gap-1"
+          onClick={() => goNext(false)}
+          className="min-h-[44px] px-2 text-sm text-primary font-medium flex items-center gap-1"
         >
           Skip <ChevronRight className="w-4 h-4" />
         </button>
@@ -190,20 +147,18 @@ export default function StackExecution() {
       {/* Progress bar */}
       <div className="px-4 mb-6">
         <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
-          <motion.div
-            className="h-full gradient-primary rounded-full"
-            animate={{ width: `${progress + (timerProgress / currentStack.length)}%` }}
+          <div
+            className="h-full gradient-primary rounded-full transition-[width] duration-300"
+            style={{ width: `${progress + (timerProgress / currentStack.length)}%` }}
           />
         </div>
         <div className="flex justify-center gap-1.5 mt-3">
           {currentStack.map((_, i) => (
-            <motion.div
+            <div
               key={i}
               className={`w-2 h-2 rounded-full transition-all ${
                 i < currentIndex ? 'bg-primary' : i === currentIndex ? 'bg-primary scale-125' : 'bg-secondary'
               }`}
-              animate={i === currentIndex ? { scale: [1, 1.3, 1] } : {}}
-              transition={{ duration: 1, repeat: Infinity }}
             />
           ))}
         </div>
@@ -211,28 +166,20 @@ export default function StackExecution() {
 
       {/* Action Card */}
       <div className="flex-1 flex flex-col items-center justify-center px-6">
-        <AnimatePresence mode="wait">
-          <motion.div
+          <div
             key={currentIndex}
-            initial={{ x: direction * 200, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: -direction * 200, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="w-full max-w-sm text-center"
+            className="w-full max-w-sm text-center motion-safe:animate-in motion-safe:slide-in-from-right-4 duration-300"
           >
             <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-6 ${getDimensionBg(action.dimension)} ${getDimensionColor(action.dimension)}`}>
               {action.description}
             </div>
 
-            <motion.span
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 300 }}
+            <span
               className="text-7xl block mb-4"
             >
               {action.emoji}
-            </motion.span>
-            <h2 className="text-2xl font-heading font-bold text-foreground mb-4">{action.title}</h2>
+            </span>
+            <h1 className="text-2xl font-heading font-bold text-foreground mb-4">{action.title}</h1>
             <p className="text-foreground/70 leading-relaxed mb-8 text-sm px-2">
               {action.instruction}
             </p>
@@ -241,7 +188,7 @@ export default function StackExecution() {
             <div className="relative w-44 h-44 mx-auto mb-8">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
                 <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--secondary))" strokeWidth="3" />
-                <motion.circle
+                <circle
                   cx="50" cy="50" r="45" fill="none"
                   stroke="hsl(var(--primary))"
                   strokeWidth="3.5"
@@ -262,27 +209,27 @@ export default function StackExecution() {
             {/* Controls */}
             <div className="flex items-center justify-center gap-5">
               <button
-                onClick={() => { setTimeLeft(action.durationSeconds); haptic(50); }}
+                onClick={resetTimer}
+                aria-label="Restart timer"
                 className="p-3 rounded-full bg-secondary text-muted-foreground hover:text-foreground transition-all active:scale-90"
               >
                 <RotateCcw className="w-5 h-5" />
               </button>
-              <motion.button
+              <button
                 onClick={() => { setIsRunning(!isRunning); haptic(30); }}
-                whileTap={{ scale: 0.9 }}
+                aria-label={isRunning ? 'Pause timer' : 'Start timer'}
                 className="p-6 rounded-full gradient-primary text-primary-foreground glow-primary hover:opacity-90 transition-all"
               >
                 {isRunning ? <Pause className="w-8 h-8" /> : <Play className="w-8 h-8 ml-0.5" />}
-              </motion.button>
+              </button>
               <button
-                onClick={() => { handleNext(); haptic(50); }}
-                className="p-3 rounded-full bg-secondary text-muted-foreground hover:text-foreground transition-all active:scale-90"
+                onClick={() => goNext(true)}
+                className="min-h-[48px] px-4 rounded-full bg-secondary text-foreground text-sm font-semibold flex items-center gap-1.5 hover:bg-secondary/80 active:scale-95 transition-transform"
               >
-                <Check className="w-5 h-5" />
+                <Check className="w-5 h-5 text-primary" aria-hidden /> Done
               </button>
             </div>
-          </motion.div>
-        </AnimatePresence>
+          </div>
       </div>
     </div>
   );
