@@ -16,7 +16,8 @@ export default function EmailAcademyHub() {
   const {
     setScreen, userName, userEmail, setUserEmail,
     subscribedToAcademy, setSubscribedToAcademy,
-    academyEmailsRead, markEmailAsRead, archetype, primaryGoal
+    academyEmailsRead, markEmailAsRead, archetype, primaryGoal,
+    growthScore, streak, isPro, dailyLogs, journalEntries
   } = useGrowOS();
 
   const [selectedDay, setSelectedDay] = useState(1);
@@ -194,9 +195,9 @@ export default function EmailAcademyHub() {
             <h3 className="text-xs font-bold text-foreground/80 uppercase tracking-wider mb-3">Included in the course:</h3>
             <div className="space-y-2 text-sm text-foreground/80">
               <p className="flex items-center gap-2">🌱 <span className="font-medium">Day 1:</span> Custom Archetype Blueprint</p>
-              <p className="flex items-center gap-2">⚠️ <span className="font-medium">Day 2:</span> The Shadow Bottleneck Hack</p>
+              <p className="flex items-center gap-2">⚠️ <span className="font-medium">Day 2:</span> The Habit That Holds You Back</p>
               <p className="flex items-center gap-2">🔄 <span className="font-medium">Day 3:</span> Atomic Habit Stacking</p>
-              <p className="flex items-center gap-2">🧠 <span className="font-medium whitespace-nowrap">Days 4–7:</span> Neuro-Shifts, Sleep & Analytics</p>
+              <p className="flex items-center gap-2">🧠 <span className="font-medium whitespace-nowrap">Days 4–7:</span> Mood, Sleep & Tracking</p>
             </div>
           </div>
 
@@ -333,12 +334,18 @@ export default function EmailAcademyHub() {
                   <div className="pt-4 border-t border-border/30 space-y-2 shrink-0">
                     {selectedDay === 1 && (
                       <button
-                        onClick={() => {
-                          toast.success('Custom PDF report downloaded!');
+                        onClick={async () => {
+                          try {
+                            const { generateGrowthReport } = await import('@/lib/growos-report');
+                            generateGrowthReport({ userName, archetype, growthScore, streak, isPro, dailyLogs, journalEntries });
+                            toast.success('Your growth report was downloaded.');
+                          } catch {
+                            toast.error('The report could not be created. Please try again.');
+                          }
                         }}
                         className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-xs flex items-center justify-center gap-1.5 hover:opacity-90 transition-all"
                       >
-                        📥 Download Blueprint PDF (Free Report)
+                        📥 Download my growth report (PDF)
                       </button>
                     )}
                     {selectedDay === 2 && (

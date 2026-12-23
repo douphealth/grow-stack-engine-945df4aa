@@ -24,12 +24,14 @@ export async function grantFromSession(
   const email = sessionEmail(session);
   if (!ent || !email) return null;
   await ensureSchema(env.DB!);
-  const { license, isNew } = await recordPurchase(env.DB!, {
+  const { license, isNew, repaired } = await recordPurchase(env.DB!, {
     sessionId: session.id, email, entitlements: ent, ref: session.client_reference_id,
     paymentIntent: session.payment_intent ?? null, amountTotal: session.amount_total,
     currency: session.currency, livemode: session.livemode,
   });
-  if (isNew) {
+  // A refunded purchase has nothing to unlock: do not hand out a token that says otherwise.
+  if (license.status !== 'active' || !license.entitlements.length) return null;
+  if (isNew || repaired) {
     waitUntil(countEvent(env.DB!, 'purchase').catch(() => undefined));
     if (mailConfigured(env)) {
       waitUntil((async () => {
