@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Suspense, useEffect, type ReactNode } from 'react';
 import { useGrowOS } from '@/lib/growos-context';
+import { later } from '@/lib/later';
 import WelcomeScreen from '@/components/growos/WelcomeScreen';
 import OfflineBanner from '@/components/growos/OfflineBanner';
 import BottomNav, { NAV_SCREENS } from '@/components/growos/BottomNav';
@@ -8,20 +9,28 @@ import BottomNav, { NAV_SCREENS } from '@/components/growos/BottomNav';
 // which the other screens use) is split out and fetched early in the background, below.
 const loadQuiz = () => import('@/components/growos/QuizScreen');
 const loadHome = () => import('@/components/growos/HomeScreen');
-const QuizScreen = lazy(loadQuiz);
-const HomeScreen = lazy(loadHome);
-const LeadCapture = lazy(() => import('@/components/growos/LeadCapture'));
-const ArchetypeReveal = lazy(() => import('@/components/growos/ArchetypeReveal'));
-const GoalSelect = lazy(() => import('@/components/growos/GoalSelect'));
-const StackExecution = lazy(() => import('@/components/growos/StackExecution'));
-const ProtocolsScreen = lazy(() => import('@/components/growos/ProtocolsScreen'));
-const ProtocolDayScreen = lazy(() => import('@/components/growos/ProtocolDayScreen'));
-const JournalScreen = lazy(() => import('@/components/growos/JournalScreen'));
-const ProfileScreen = lazy(() => import('@/components/growos/ProfileScreen'));
-const UpgradeScreen = lazy(() => import('@/components/growos/UpgradeScreen'));
-const PurchaseSuccess = lazy(() => import('@/components/growos/PurchaseSuccess'));
-const AnalyticsScreen = lazy(() => import('@/components/growos/AnalyticsScreen'));
-const EmailAcademyHub = lazy(() => import('@/components/growos/EmailAcademyHub'));
+// The screens behind the bottom bar. They are fetched once Home is open, so the app keeps working when the connection drops.
+const loadStack = () => import('@/components/growos/StackExecution');
+const loadProtocols = () => import('@/components/growos/ProtocolsScreen');
+const loadDay = () => import('@/components/growos/ProtocolDayScreen');
+const loadJournal = () => import('@/components/growos/JournalScreen');
+const loadProfile = () => import('@/components/growos/ProfileScreen');
+const loadAcademy = () => import('@/components/growos/EmailAcademyHub');
+const DAILY = [loadStack, loadProtocols, loadDay, loadJournal, loadProfile, loadAcademy];
+const QuizScreen = later(loadQuiz);
+const HomeScreen = later(loadHome);
+const LeadCapture = later(() => import('@/components/growos/LeadCapture'));
+const ArchetypeReveal = later(() => import('@/components/growos/ArchetypeReveal'));
+const GoalSelect = later(() => import('@/components/growos/GoalSelect'));
+const StackExecution = later(loadStack);
+const ProtocolsScreen = later(loadProtocols);
+const ProtocolDayScreen = later(loadDay);
+const JournalScreen = later(loadJournal);
+const ProfileScreen = later(loadProfile);
+const UpgradeScreen = later(() => import('@/components/growos/UpgradeScreen'));
+const PurchaseSuccess = later(() => import('@/components/growos/PurchaseSuccess'));
+const AnalyticsScreen = later(() => import('@/components/growos/AnalyticsScreen'));
+const EmailAcademyHub = later(loadAcademy);
 
 // Returning visitors (saved state) land on Home: start fetching it now, in parallel with React's
 // first render. New visitors get the quiz fetched while they read the welcome screen.
@@ -29,8 +38,9 @@ const returning = (() => { try { return Boolean(localStorage.getItem('growos-sta
 if (returning) void loadHome().catch(() => undefined);
 
 const Loading = () => (
-  <div className="min-h-screen flex items-center justify-center" role="status" aria-label="Loading">
+  <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center" role="status" aria-label="Loading">
     <div className="w-8 h-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+    {navigator.onLine === false && <p className="text-sm text-foreground/80">This screen opens when the connection is back.</p>}
   </div>
 );
 
@@ -41,6 +51,13 @@ function AppRouter() {
     const idle = (cb: () => void) => (typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(cb, { timeout: 2000 }) : setTimeout(cb, 300));
     idle(() => { void loadQuiz().catch(() => undefined); void loadHome().catch(() => undefined); });
   }, []);
+
+  const home = screen === 'home';
+  useEffect(() => {
+    if (!home) return;
+    const t = setTimeout(() => DAILY.forEach((load) => void load().catch(() => undefined)), 1500);
+    return () => clearTimeout(t);
+  }, [home]);
 
   // Screens replace each other without a URL change: start each one at the top.
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);

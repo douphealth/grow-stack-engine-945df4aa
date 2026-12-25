@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useGrowOS } from '@/lib/growos-context';
+import { later } from '@/lib/later';
 import { Sparkles, ArrowRight } from 'lucide-react';
+
+const RestorePurchase = later(() => import('./RestorePurchase'));
 
 export default function WelcomeScreen() {
   const { setScreen, setUserName } = useGrowOS();
   const [name, setName] = useState('');
+  const [showRestore, setShowRestore] = useState(false);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center px-6 relative overflow-hidden">
@@ -61,7 +65,7 @@ export default function WelcomeScreen() {
           />
           <button
             onClick={() => {
-              setUserName(name || 'Grower');
+              setUserName(name.trim() || 'Grower');
               setScreen('quiz');
             }}
             className="w-full py-4 rounded-xl gradient-primary text-primary-foreground font-heading font-semibold text-lg flex items-center justify-center gap-2 glow-primary hover:opacity-90 transition-all active:scale-[0.98]"
@@ -70,6 +74,11 @@ export default function WelcomeScreen() {
             Discover Your Growth DNA
             <ArrowRight className="w-5 h-5" />
           </button>
+          {/* The purchase e-mail sends buyers with a new phone or browser here. */}
+          <button onClick={() => setShowRestore((v) => !v)} aria-expanded={showRestore} className="min-h-[32px] text-xs font-semibold text-primary">
+            Already bought PRO? Restore purchase
+          </button>
+          {showRestore && <Suspense fallback={null}><RestorePurchase /></Suspense>}
           <p className="text-xs text-muted-foreground">
             Powered by <a href="https://gearuptogrow.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">gearuptogrow.com</a>
           </p>

@@ -187,7 +187,7 @@ export default function EmailAcademyHub() {
           <div>
             <h2 className="text-2xl font-heading font-bold text-foreground">Activate Your Academy</h2>
             <p className="text-muted-foreground text-sm mt-2 max-w-sm mx-auto leading-relaxed">
-              A short 7-day course written for your <strong className="text-foreground">{archetype?.name || 'archetype'}</strong> Growth DNA: one lesson a day by e-mail each morning, also readable here in the app. Unsubscribe any time.
+              A short 7-day course written for your Growth DNA{archetype ? <>, <strong className="text-foreground">{archetype.name}</strong></> : null}: one lesson a day by e-mail each morning, also readable here in the app. Unsubscribe any time.
             </p>
           </div>
 

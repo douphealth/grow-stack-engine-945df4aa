@@ -33,7 +33,7 @@ const Cell = ({ v, pro }: { v: string | boolean; pro?: boolean }) =>
     : <span className={`text-xs font-semibold ${pro ? 'text-accent' : 'text-muted-foreground'}`}>{v}</span>;
 
 export default function UpgradeScreen() {
-  const { setScreen, openProtocol, isPro, licenseSource, purchaseConfig, startCheckout, checkoutStatus, checkoutError, checkPurchaseNow, cancelPendingCheckout } = useGrowOS();
+  const { setScreen, archetype, openProtocol, isPro, licenseSource, purchaseConfig, startCheckout, checkoutStatus, checkoutError, checkPurchaseNow, cancelPendingCheckout } = useGrowOS();
   const [addons, setAddons] = useState<AddonId[]>([]);
   const [showRestore, setShowRestore] = useState(false);
 
@@ -46,7 +46,7 @@ export default function UpgradeScreen() {
   return (
     <div className="min-h-screen pb-40 px-5 pt-6 max-w-md mx-auto">
       <div className="flex items-center gap-3 mb-5">
-        <button onClick={() => setScreen('home')} aria-label="Back" className="p-2 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors">
+        <button onClick={() => setScreen(archetype ? 'home' : 'welcome')} aria-label="Back" className="p-2 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors">
           <ChevronLeft className="w-5 h-5" />
         </button>
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">GrowOS PRO</span>
