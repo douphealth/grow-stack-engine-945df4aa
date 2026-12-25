@@ -7,6 +7,8 @@ import Index from '@/pages/Index';
 
 const STATE = 'growos-state-v4';
 const LONG = { timeout: 15000 };
+// jsdom has no canvas: without this the confetti of the goal screen throws after the test has ended
+vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
 vi.setConfig({ testTimeout: 90_000 });
 const start = () => render(<GrowOSProvider><Suspense fallback={null}><Index /></Suspense></GrowOSProvider>);
 const back = () => act(async () => { window.history.back(); await new Promise((r) => setTimeout(r, 60)); });
