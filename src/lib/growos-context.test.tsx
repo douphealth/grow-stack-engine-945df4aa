@@ -14,7 +14,9 @@ let host: HTMLDivElement;
 const mount = () => {
   host = document.createElement('div');
   document.body.appendChild(host);
-  act(() => { createRoot(host).render(<GrowOSProvider><Probe /></GrowOSProvider>); });
+  const root = createRoot(host);
+  act(() => { root.render(<GrowOSProvider><Probe /></GrowOSProvider>); });
+  return () => act(() => root.unmount());
 };
 const probe = () => host.querySelector('[data-testid="probe"]')!.textContent;
 async function waitFor(check: () => void, timeout = 2000) {
@@ -61,6 +63,41 @@ describe('PRO entitlement in the app', () => {
     await waitFor(() => expect(probe()).toBe('pro|license|purchase-success'));
     expect(JSON.parse(localStorage.getItem(LICENSE_KEY)!).token).toBe('v1.license.x.y');
     expect(window.location.search).toBe('');
+  });
+
+  const SID = 'cs_test_abcdefghijk';
+  const claims = () => vi.mocked(fetch).mock.calls.filter((c) => c[0] === '/api/license/claim').map((c) => JSON.parse(String((c[1] as RequestInit).body)));
+
+  it('Stripe return that cannot be confirmed yet: shows it, keeps the session id, and unlocks on a later visit', async () => {
+    api['/api/license/claim'] = { ok: false, pending: true };
+    window.history.replaceState({}, '', `/?payment=success&session_id=${SID}`);
+    const closeTab = mount();
+    await waitFor(() => expect(probe()).toBe('free|none|upgrade'));
+    expect(JSON.parse(localStorage.getItem(PENDING_KEY)!).sessionId).toBe(SID);
+    closeTab();
+    api['/api/license/claim'] = { ok: true, token: 'v1.license.x.y', entitlements: ['pro'] };
+    mount(); // back at the plain address
+    await waitFor(() => expect(probe()).toBe('pro|license|purchase-success'), 7000);
+    expect(claims().every((c) => c.session_id === SID)).toBe(true);
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+  }, 10000);
+
+  it('paid in the first of two checkout tabs: the session id alone is sent, never with another ref', async () => {
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ ref: 'gos_' + 'b'.repeat(32), addons: [], startedAt: Date.now() }));
+    api['/api/license/claim'] = { ok: true, token: 'v1.license.x.y', entitlements: ['pro'] };
+    window.history.replaceState({}, '', `/?payment=success&session_id=${SID}`);
+    mount();
+    await waitFor(() => expect(probe()).toBe('pro|license|purchase-success'));
+    expect(claims()).toEqual([{ session_id: SID }]);
+  });
+
+  it('a made-up session id is refused once, shown, and not asked again', async () => {
+    api['/api/license/claim'] = { ok: false, error: 'unknown_session' };
+    window.history.replaceState({}, '', '/?payment=success&session_id=cs_test_madeup000000');
+    mount();
+    await waitFor(() => expect(probe()).toBe('free|none|upgrade'));
+    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+    expect(claims()).toHaveLength(1);
   });
 
   it('drops a stored license that the server says was refunded', async () => {

@@ -10,7 +10,8 @@ export const PENDING_KEY = 'growos-pending-checkout-v1';
 const TRACKED_ONCE_KEY = 'growos-tracked-once-v1';
 
 export interface StoredLicense { token: string; entitlements: Entitlement[]; email?: string; verifiedAt: number }
-export interface PendingCheckout { ref: string; addons: AddonId[]; startedAt: number }
+/** sessionId: kept when Stripe sent the buyer back but the payment could not be confirmed yet. */
+export interface PendingCheckout { ref: string; addons: AddonId[]; startedAt: number; sessionId?: string }
 export interface PurchaseConfig { licensing: boolean; verifiedCheckout: boolean; restoreByEmail: boolean; addons: Record<AddonId, boolean> }
 
 export const DEFAULT_CONFIG: PurchaseConfig = {

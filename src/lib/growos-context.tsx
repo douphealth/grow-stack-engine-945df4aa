@@ -278,15 +278,20 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
   /** One claim attempt for the open checkout (ref) or a Stripe redirect (session_id). */
   const checkPurchaseNow = useCallback(async (sessionId?: string) => {
     const pending = loadPending();
-    if (!pending && !sessionId) return false;
+    const sid = sessionId ?? pending?.sessionId;
+    if (!pending && !sid) return false;
     setCheckoutStatus('verifying');
-    const r = await claimPurchase({ ref: pending?.ref, session_id: sessionId });
+    // Stripe's own session id is enough. Sent together with the ref of a second checkout tab, the
+    // server answers "mismatch" and a buyer who paid in the first tab would stay locked out.
+    const r = await claimPurchase(sid ? { session_id: sid } : { ref: pending!.ref });
     if (r.ok && finishCheckout(r)) return true;
     // A 5xx (other than "not configured") is a temporary server problem, not a verdict: keep waiting.
     const transient = r.error === 'temporarily_unavailable' || (r.status >= 500 && r.error !== 'not_configured');
     if (r.pending || r.error === 'network' || transient) {
       setCheckoutStatus(pending ? 'waiting' : 'idle');
     } else {
+      // Stripe does not know this session, or it is for something else: asking again cannot help.
+      if (sid && ['unknown_session', 'not_a_growos_purchase', 'bad_request'].includes(r.error ?? '')) savePending(null);
       setCheckoutStatus('error');
       setCheckoutError(
         r.error === 'not_configured'
@@ -308,7 +313,8 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
   }, [checkPurchaseNow]);
 
   const startCheckout = useCallback((addons: AddonId[]) => {
-    const pending = { ref: newRef(), addons, startedAt: Date.now() };
+    // "Reopen checkout" keeps the reference, so paying in either tab unlocks PRO here.
+    const pending = { ref: loadPending()?.ref ?? newRef(), addons, startedAt: Date.now() };
     savePending(pending);
     track('checkout_reached');
     const url = checkoutUrl(addons, pending.ref, userEmail);
@@ -373,8 +379,12 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
         }
       });
     } else if (cameBackFromStripe && (sessionId || loadPending())) {
+      // The address is cleaned above, so keep the session id: a reload or a slow server must not lose a paid order.
+      if (sessionId) savePending({ ref: newRef(), addons: [], startedAt: Date.now(), ...loadPending(), sessionId });
       checkPurchaseNow(sessionId).then((ok) => {
-        if (!ok && loadPending()) schedulePoll(loadPending()!.startedAt);
+        if (ok) return;
+        setScreen('upgrade'); // where "waiting", the error and "Restore purchase" are shown
+        if (loadPending()) schedulePoll(loadPending()!.startedAt);
       });
     } else if (params.get('purchase') === 'done' && stored) {
       setScreen('purchase-success');
