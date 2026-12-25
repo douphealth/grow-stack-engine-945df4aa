@@ -30,7 +30,7 @@ export default function StateCheckIn({ onComplete }: { onComplete: () => void })
         <input
           type="range" min={1} max={5} value={energy} aria-label="Energy level"
           onChange={e => setEnergy(Number(e.target.value))}
-          className="w-full h-2 rounded-full appearance-none bg-secondary cursor-pointer accent-primary [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
+          className="block w-full h-2 box-content p-[18px] mt-[-8px] mb-[-12px] -mx-[18px] bg-clip-content rounded-full appearance-none bg-secondary cursor-pointer accent-primary [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
         />
         <div className="flex justify-between text-xs text-muted-foreground mt-1">
           <span>Drained</span><span>Energized</span>
@@ -46,7 +46,7 @@ export default function StateCheckIn({ onComplete }: { onComplete: () => void })
         <input
           type="range" min={1} max={5} value={clarity} aria-label="Mental clarity"
           onChange={e => setClarity(Number(e.target.value))}
-          className="w-full h-2 rounded-full appearance-none bg-secondary cursor-pointer accent-primary [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
+          className="block w-full h-2 box-content p-[18px] mt-[-8px] mb-[-12px] -mx-[18px] bg-clip-content rounded-full appearance-none bg-secondary cursor-pointer accent-primary [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
         />
         <div className="flex justify-between text-xs text-muted-foreground mt-1">
           <span>Foggy</span><span>Sharp</span>
@@ -80,7 +80,7 @@ export default function StateCheckIn({ onComplete }: { onComplete: () => void })
               key={t}
               onClick={() => setTimeAvailable(t)}
               aria-pressed={timeAvailable === t}
-              className={`py-2.5 rounded-lg text-sm font-semibold transition-all ${
+              className={`min-h-[44px] py-2.5 rounded-lg text-sm font-semibold transition-all ${
                 timeAvailable === t ? 'gradient-primary text-primary-foreground' : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >

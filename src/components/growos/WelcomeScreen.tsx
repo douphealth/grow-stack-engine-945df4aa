@@ -75,12 +75,12 @@ export default function WelcomeScreen() {
             <ArrowRight className="w-5 h-5" />
           </button>
           {/* The purchase e-mail sends buyers with a new phone or browser here. */}
-          <button onClick={() => setShowRestore((v) => !v)} aria-expanded={showRestore} className="min-h-[32px] text-xs font-semibold text-primary">
+          <button onClick={() => setShowRestore((v) => !v)} aria-expanded={showRestore} className="tap min-h-[32px] text-xs font-semibold text-primary">
             Already bought PRO? Restore purchase
           </button>
           {showRestore && <Suspense fallback={null}><RestorePurchase /></Suspense>}
           <p className="text-xs text-muted-foreground">
-            Powered by <a href="https://gearuptogrow.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">gearuptogrow.com</a>
+            Powered by <a href="https://gearuptogrow.com" target="_blank" rel="noopener noreferrer" className="tap text-primary hover:underline">gearuptogrow.com</a>
           </p>
         </div>
       </div>

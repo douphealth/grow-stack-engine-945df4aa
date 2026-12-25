@@ -36,7 +36,7 @@ export default function RestorePurchase() {
         <input
           id="restore-email" type="email" autoComplete="email" inputMode="email" required value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="flex-1 min-w-0 rounded-lg bg-secondary px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          className="flex-1 min-w-0 rounded-lg bg-secondary px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
           placeholder="you@example.com"
         />
         <button type="submit" disabled={state === 'sending'} className="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60 flex items-center gap-1">

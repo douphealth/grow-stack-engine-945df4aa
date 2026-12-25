@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback, ReactNode } from 'react';
 import { GrowthArchetype, GrowthDimension, MicroAction, MORNING_STACK, EVENING_STACK, EXTRA_ACTIONS, ARCHETYPES } from './growos-data';
 import { dayKey, streakFrom } from './dates';
+import { useScreenHistory } from './screen-history';
 import { buildStack, DEFAULT_CHECKIN } from './stack';
 import { protocolState, type ActiveProtocol, type ProtocolProgress } from './protocols';
 import type { AddonId, Entitlement } from '../../shared/catalog';
@@ -195,6 +196,7 @@ const ALL_ACTIONS = [...MORNING_STACK, ...EXTRA_ACTIONS, ...EVENING_STACK];
 
 export function GrowOSProvider({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState<AppScreen>('welcome');
+  const [ready, setReady] = useState(false); // the saved state is read, so the first screen is known
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
   const [subscribedToAcademy, setSubscribedToAcademy] = useState(false);
@@ -506,6 +508,7 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.warn('GrowOS: Failed to load state', e);
     }
+    setReady(true);
   }, []);
 
   // Persist main state
@@ -632,6 +635,17 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
       return next;
     });
   };
+
+  useScreenHistory(
+    ready,
+    screen === 'quiz' ? `quiz:${quizQuestionIndex}` : screen === 'protocol-day' ? `protocol-day:${viewedProtocolId ?? ''}` : screen,
+    (view) => {
+      const [to, detail] = view.split(':');
+      if (to === 'quiz') setQuizQuestionIndex(Number(detail) || 0);
+      if (to === 'protocol-day') setViewedProtocolId(detail || null);
+      setScreen(to as AppScreen);
+    },
+  );
 
   const navigate = useCallback((s: AppScreen) => {
     if (s === 'upgrade') track('upgrade_clicked');

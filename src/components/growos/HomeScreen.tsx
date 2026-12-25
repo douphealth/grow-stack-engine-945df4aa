@@ -3,6 +3,7 @@ import { useGrowOS } from '@/lib/growos-context';
 import { PROTOCOLS, AFFIRMATIONS, EVENING_STACK } from '@/lib/growos-data';
 import { PROTOCOL_DAYS } from '@/lib/protocol-days';
 import { stackMinutes } from '@/lib/stack';
+import { GOAL_PROTOCOL } from '@/lib/protocols';
 import { Check, ChevronRight, Crown, Flame, Mail, Moon, PenLine, Play, SlidersHorizontal, TrendingUp, Trophy, Wind } from 'lucide-react';
 
 const StateCheckIn = lazy(() => import('./StateCheckIn'));
@@ -11,13 +12,14 @@ const QuickBreathingReset = lazy(() => import('./QuickBreathingReset'));
 export default function HomeScreen() {
   const {
     userName, archetype, growthScore, streak, completedToday, currentStack, setScreen, activeProtocol,
-    hasCheckedIn, isPro, eveningDone, subscribedToAcademy, openProtocol, todayKey,
+    hasCheckedIn, isPro, eveningDone, subscribedToAcademy, openProtocol, todayKey, primaryGoal,
   } = useGrowOS();
   const [showCheckIn, setShowCheckIn] = useState(false);
   const [showBreathing, setShowBreathing] = useState(false);
 
   const protocol = activeProtocol && PROTOCOLS.find((p) => p.id === activeProtocol.id);
   const task = activeProtocol && PROTOCOL_DAYS[activeProtocol.id]?.[activeProtocol.day - 1];
+  const goalProtocol = PROTOCOLS.find((p) => p.id === GOAL_PROTOCOL[primaryGoal]);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   // One affirmation per calendar day.
@@ -109,6 +111,18 @@ export default function HomeScreen() {
             <span className="block text-xs text-foreground/70">{eveningDone ? 'Done for tonight' : `${EVENING_STACK.length} actions • ${stackMinutes(EVENING_STACK)} min`}</span>
           </span>
           {eveningDone ? <Check className="w-4 h-4 text-primary" aria-hidden /> : <Play className="w-4 h-4 text-accent" aria-hidden />}
+        </button>
+      )}
+
+      {/* The goal screen promised the first day of the chosen protocol for free: this is the way to it. */}
+      {!isPro && !completedToday && goalProtocol?.isPremium && (
+        <button onClick={() => openProtocol(goalProtocol.id)} className="w-full glass-card p-4 mb-4 flex items-center gap-3 text-left border-accent/30">
+          <Crown className="w-5 h-5 text-accent shrink-0" aria-hidden />
+          <span className="flex-1">
+            <span className="block text-sm font-semibold text-foreground">{goalProtocol.title} fits your goal</span>
+            <span className="block text-xs text-foreground/70">It is part of PRO. Read day 1 and the full plan for free.</span>
+          </span>
+          <ChevronRight className="w-4 h-4 text-foreground/60" aria-hidden />
         </button>
       )}
 

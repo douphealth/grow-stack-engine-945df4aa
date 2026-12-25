@@ -11,7 +11,7 @@ export const isAppPath = (p: string) => ["", "/index.html"].includes(p.replace(/
 
 const App = () => (
   <>
-    <Sonner />
+    <Sonner position="top-center" />
     <GrowOSProvider>{isAppPath(window.location.pathname) ? <Index /> : <NotFound />}</GrowOSProvider>
   </>
 );

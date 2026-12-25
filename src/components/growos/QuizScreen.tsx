@@ -70,7 +70,7 @@ export default function QuizScreen() {
               setScreen('welcome');
             }
           }}
-          className="p-2 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+          className="p-3 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors"
           aria-label="Go back"
         >
           <ChevronLeft className="w-5 h-5" />
