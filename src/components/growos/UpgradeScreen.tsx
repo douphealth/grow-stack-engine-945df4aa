@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGrowOS } from '@/lib/growos-context';
 import { PROTOCOLS } from '@/lib/growos-data';
+import { PROTOCOL_DAYS } from '@/lib/protocol-days';
 import { ADDONS, PRO_PRICE_CENTS, SUPPORT_URL, formatUsd, totalCents, type AddonId } from '../../../shared/catalog';
 import RestorePurchase from './RestorePurchase';
 import { ChevronLeft, ChevronRight, Check, Minus, Crown, Loader2, ExternalLink, Shield, AlertCircle } from 'lucide-react';
@@ -8,6 +9,10 @@ import { ChevronLeft, ChevronRight, Check, Minus, Crown, Loader2, ExternalLink, 
 const FREE = PROTOCOLS.filter((p) => !p.isPremium);
 const PREMIUM = PROTOCOLS.filter((p) => p.isPremium);
 const guidedDays = (list: typeof PROTOCOLS) => list.reduce((n, p) => n + p.days, 0);
+
+/** One paid day, shown in full. It is read from the plan itself, so the sample is always what a buyer gets. */
+const SAMPLE = { protocol: PROTOCOLS.find((p) => p.id === 'confidence-catalyst')!, day: 2 };
+const SAMPLE_DAY = PROTOCOL_DAYS[SAMPLE.protocol.id][SAMPLE.day - 1];
 
 /**
  * Every row is backed by a gate in the code (ProtocolDayScreen/GoalSelect: isPremium protocols,
@@ -68,6 +73,28 @@ export default function UpgradeScreen() {
         </div>
       )}
 
+      {/* First on the page: a buyer who comes back from Stripe must see this before the price. */}
+      {waiting && (
+        <div role="status" aria-live="polite" className="glass-card p-4 mb-5 text-sm">
+          <p className="font-semibold text-foreground flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Waiting for your payment…
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">Finish paying in the Stripe tab. If you have paid, please don’t pay again: PRO unlocks here as soon as Stripe confirms it.</p>
+          <div className="flex gap-3 mt-3 text-xs">
+            <button onClick={() => checkPurchaseNow()} className="font-semibold text-primary">I’ve paid, check now</button>
+            <button onClick={cancelPendingCheckout} className="text-muted-foreground">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {checkoutError && (
+        <div role="alert" className="flex items-start gap-2 p-3 mb-5 rounded-xl bg-destructive/10 border border-destructive/20">
+          <AlertCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" aria-hidden />
+          <p className="text-sm text-destructive">{checkoutError}</p>
+        </div>
+      )}
+      {checkoutStatus === 'error' && <div className="mb-5"><RestorePurchase /></div>}
+
       <section aria-labelledby="compare" className="glass-card p-4 mb-5">
         <h2 id="compare" className="text-sm font-heading font-bold text-foreground mb-3">What each plan includes</h2>
         <table className="w-full text-left">
@@ -94,6 +121,19 @@ export default function UpgradeScreen() {
           </tbody>
         </table>
       </section>
+
+      {!isPro && (
+        <section aria-labelledby="pro-sample" className="glass-card p-4 mb-5 border-accent/30">
+          <p className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-accent mb-2">
+            <span>Look inside: a PRO day</span>
+            <span className="text-foreground/70 normal-case tracking-normal">{SAMPLE_DAY.minutes} min</span>
+          </p>
+          <h2 id="pro-sample" className="text-base font-heading font-bold text-foreground mb-1">{SAMPLE_DAY.title}</h2>
+          <p className="text-sm leading-relaxed text-foreground/85">{SAMPLE_DAY.task}</p>
+          <p className="mt-2 text-sm text-foreground/85"><span className="font-semibold">Then you note:</span> {SAMPLE_DAY.question}</p>
+          <p className="mt-3 text-xs text-foreground/70">Day {SAMPLE.day} of {SAMPLE.protocol.days} in {SAMPLE.protocol.title}.</p>
+        </section>
+      )}
 
       <section aria-labelledby="pro-list" className="glass-card p-4 mb-5">
         <h2 id="pro-list" className="text-sm font-heading font-bold text-foreground mb-1">The {PREMIUM.length} PRO protocols</h2>
@@ -126,31 +166,11 @@ export default function UpgradeScreen() {
         </fieldset>
       )}
 
-      {waiting && (
-        <div role="status" aria-live="polite" className="glass-card p-4 mb-5 text-sm">
-          <p className="font-semibold text-foreground flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Waiting for your payment…
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">Finish paying in the Stripe tab. PRO unlocks here as soon as Stripe confirms it.</p>
-          <div className="flex gap-3 mt-3 text-xs">
-            <button onClick={() => checkPurchaseNow()} className="font-semibold text-primary">I’ve paid, check now</button>
-            <button onClick={cancelPendingCheckout} className="text-muted-foreground">Cancel</button>
-          </div>
-        </div>
-      )}
-
-      {checkoutError && (
-        <div role="alert" className="flex items-start gap-2 p-3 mb-5 rounded-xl bg-destructive/10 border border-destructive/20">
-          <AlertCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" aria-hidden />
-          <p className="text-sm text-destructive">{checkoutError}</p>
-        </div>
-      )}
-
       <div className="text-center text-xs text-muted-foreground space-y-2">
         <button onClick={() => setShowRestore((v) => !v)} className="font-semibold text-primary">
           Already bought? Restore purchase
         </button>
-        {showRestore && <RestorePurchase />}
+        {showRestore && checkoutStatus !== 'error' && <RestorePurchase />}
         <p>
           Questions or a refund request? <a href={SUPPORT_URL} target="_blank" rel="noopener" className="underline">Contact us</a>
         </p>
