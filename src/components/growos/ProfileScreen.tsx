@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGrowOS } from '@/lib/growos-context';
+import LegalLinks from './LegalLinks';
 import RestorePurchase from './RestorePurchase';
 import { generateShareCard, generateStreakCard, shareToNative } from '@/lib/share-cards';
 import { createBackup, downloadFile, reminderIcs, restoreBackup } from '@/lib/backup';
@@ -455,6 +456,7 @@ export default function ProfileScreen() {
         </div>
         <ExternalLink className="w-4 h-4 text-muted-foreground" />
       </a>
+      <LegalLinks />
     </div>
   );
 }

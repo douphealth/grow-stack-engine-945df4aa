@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { useGrowOS } from '@/lib/growos-context';
 import { requestDownload } from '@/lib/license';
 import { ADDONS, SUPPORT_URL, type AddonId } from '../../../shared/catalog';
+import LegalLinks from './LegalLinks';
+import RestorePurchase from './RestorePurchase';
 import { CheckCircle2, Download, Loader2 } from 'lucide-react';
 
 export default function PurchaseSuccess() {
-  const { setScreen, entitlements, license, archetype, purchaseConfig } = useGrowOS();
+  const { setScreen, isPro, entitlements, license, archetype, purchaseConfig } = useGrowOS();
   const [busy, setBusy] = useState<AddonId | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const owned = (Object.keys(ADDONS) as AddonId[]).filter((a) => entitlements.includes(a));
@@ -20,6 +22,27 @@ export default function PurchaseSuccess() {
       ? `${ADDONS[a].name} is not ready to download yet. Contact us and we will send it or refund it.`
       : 'The download could not start. Try again, or contact us.');
   };
+
+  // Congratulate only when PRO is active here. This screen also opens from the purchase e-mail on a new device, and after a refund.
+  if (!isPro) {
+    return (
+      <div className="min-h-screen px-5 pt-10 pb-28 max-w-md mx-auto text-center">
+        <h1 className="text-3xl font-heading font-bold text-foreground mb-2">PRO is not open on this device</h1>
+        <p className="text-sm text-muted-foreground mb-5">
+          If you have bought it, enter the e-mail you paid with. We send you a link that opens PRO here. After a full refund, PRO closes.
+        </p>
+        <RestorePurchase />
+        <button onClick={() => setScreen(archetype ? 'home' : 'welcome')}
+          className="w-full min-h-[52px] rounded-xl gradient-primary text-primary-foreground font-heading font-semibold text-lg mt-5 mb-4">
+          Open GrowOS
+        </button>
+        <p className="text-xs text-muted-foreground">
+          Something wrong? <a href={SUPPORT_URL} target="_blank" rel="noopener" className="underline">Contact us</a>
+        </p>
+        <LegalLinks />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen px-5 pt-10 pb-28 max-w-md mx-auto text-center">
@@ -61,6 +84,7 @@ export default function PurchaseSuccess() {
       <p className="text-xs text-muted-foreground">
         Questions or a refund request? <a href={SUPPORT_URL} target="_blank" rel="noopener" className="underline">Contact us</a>
       </p>
+      <LegalLinks />
     </div>
   );
 }

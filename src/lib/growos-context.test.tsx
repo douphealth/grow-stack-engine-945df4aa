@@ -96,7 +96,7 @@ describe('PRO entitlement in the app', () => {
     window.history.replaceState({}, '', '/?payment=success&session_id=cs_test_madeup000000');
     mount();
     await waitFor(() => expect(probe()).toBe('free|none|upgrade'));
-    expect(localStorage.getItem(PENDING_KEY)).toBeNull();
+    await waitFor(() => expect(localStorage.getItem(PENDING_KEY)).toBeNull()); // the screen opens before the server answers
     expect(claims()).toHaveLength(1);
   });
 

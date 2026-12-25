@@ -30,9 +30,11 @@ export const loadLicense = () => {
   return l && typeof l.token === 'string' && Array.isArray(l.entitlements) ? l : null;
 };
 export const saveLicense = (l: StoredLicense | null) => write(LICENSE_KEY, l);
+/** The server finds a checkout by its reference for 6 hours. Stripe's own session id can be asked about at any age. */
 export const loadPending = () => {
   const p = read<PendingCheckout>(PENDING_KEY);
-  return p && /^gos_[a-f0-9]{24,64}$/.test(p.ref) && Date.now() - p.startedAt < 6 * 3600_000 ? p : null;
+  const keepFor = p?.sessionId ? 30 * 86_400_000 : 6 * 3600_000;
+  return p && /^gos_[a-f0-9]{24,64}$/.test(p.ref) && Date.now() - p.startedAt < keepFor ? p : null;
 };
 export const savePending = (p: PendingCheckout | null) => write(PENDING_KEY, p);
 

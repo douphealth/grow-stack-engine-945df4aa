@@ -16,6 +16,11 @@ On every load: POST /api/license/verify {token} → current entitlements (refund
 ```
 
 - **`?payment=success` no longer unlocks anything.** It is stripped from the URL.
+- **After the payment** the buyer lands on the PRO screen, which says "Checking your payment with Stripe…" and congratulates only
+  when `/api/license/claim` has confirmed the order. Without an order, or when Stripe does not know it, the same screen says so
+  and offers "Restore purchase". The proxy Worker's `/payment-success` must only pass the buyer on (`/?payment=success&session_id=…`).
+- **Terms** are in `public/terms.html` (served at `/terms`). `src/test/terms.test.ts` compares every number in it with the plan.
+  Open point for the owner: the refund period and the seller's legal name are not in it yet.
 - **Existing buyers stay unlocked.** A device that already has `isPro: true` in `growos-state-v4`
   keeps PRO ("legacy"). Nothing writes that flag any more, so it cannot spread. Legacy buyers can
   link their purchase to an e-mail with "Restore purchase"; `restore` looks them up in Stripe by

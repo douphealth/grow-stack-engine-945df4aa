@@ -4,6 +4,7 @@ import { useGrowOS } from '@/lib/growos-context';
 import { saveLead, sendAcademyLesson } from '@/lib/academy-api';
 import { Mail, ArrowRight, Shield, Sparkles, Check, Loader2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { PRIVACY_URL } from '../../../shared/catalog';
 
 
 const SIGNUP_FAILED = 'Your result is ready, but the e-mail course could not be set up. You can join again from the Academy tab.';
@@ -274,10 +275,10 @@ export default function LeadCapture() {
             {isMidQuiz ? 'Skip email and continue the assessment' : 'Skip email and just show my results'}
           </button>
           
-          <div className="flex items-center justify-center gap-4 text-[10px] text-muted-foreground">
+          <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground">
             <div className="flex items-center gap-1">
               <Shield className="w-3 h-3 text-emerald-400" />
-              <span>We value your privacy</span>
+              <a href={PRIVACY_URL} target="_blank" rel="noopener" className="inline-flex min-h-[44px] items-center underline underline-offset-2 hover:text-foreground">Privacy policy</a>
             </div>
             <span>•</span>
             <span>No spam, unsubscribe with one click</span>

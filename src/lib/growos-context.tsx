@@ -12,7 +12,8 @@ import {
 
 /** Where PRO came from: a server-verified license, or the pre-2026-11 browser flag (grandfathered). */
 export type LicenseSource = 'license' | 'legacy' | null;
-export type CheckoutStatus = 'idle' | 'waiting' | 'verifying' | 'error';
+/** 'nothing': the visitor opened the "after payment" address, but there is no order to ask Stripe about. */
+export type CheckoutStatus = 'idle' | 'waiting' | 'verifying' | 'error' | 'nothing';
 
 export type AppScreen =
   | 'welcome'
@@ -120,6 +121,8 @@ export interface GrowOSContextValue {
   purchaseConfig: PurchaseConfig;
   checkoutStatus: CheckoutStatus;
   checkoutError: string | null;
+  /** Stripe sent this visitor back, so a payment was most likely made: never ask for a second one while we check. */
+  backFromStripe: boolean;
   startCheckout: (addons: AddonId[]) => void;
   checkPurchaseNow: () => Promise<boolean>;
   cancelPendingCheckout: () => void;
@@ -217,6 +220,9 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
   const [purchaseConfig, setPurchaseConfig] = useState<PurchaseConfig>(DEFAULT_CONFIG);
   const [checkoutStatus, setCheckoutStatus] = useState<CheckoutStatus>('idle');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [backFromStripe, setBackFromStripe] = useState(false);
+  // Set when the address decides the first screen (Stripe return, purchase e-mail): the saved screen must not replace it.
+  const screenFromAddress = useRef(false);
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
   const [dailyLogs, setDailyLogs] = useState<DailyLog[]>([]);
   const [notificationsEnabled, setNotificationsEnabledState] = useState(false);
@@ -271,6 +277,7 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
     if (pollTimer.current) clearTimeout(pollTimer.current);
     setCheckoutStatus('idle');
     setCheckoutError(null);
+    setBackFromStripe(false);
     setScreen('purchase-success');
     return true;
   }, [applyLicense]);
@@ -293,6 +300,7 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
       // Stripe does not know this session, or it is for something else: asking again cannot help.
       if (sid && ['unknown_session', 'not_a_growos_purchase', 'bad_request'].includes(r.error ?? '')) savePending(null);
       setCheckoutStatus('error');
+      setBackFromStripe(false);
       setCheckoutError(
         r.error === 'not_configured'
           ? 'Purchase verification is not switched on for this preview.'
@@ -306,7 +314,12 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
   const schedulePoll = useCallback((startedAt: number) => {
     if (pollTimer.current) clearTimeout(pollTimer.current);
     pollTimer.current = setTimeout(async () => {
-      if (!loadPending() || Date.now() - startedAt > 30 * 60_000) { setCheckoutStatus((s) => (s === 'waiting' ? 'idle' : s)); return; }
+      const pending = loadPending();
+      if (!pending || Date.now() - startedAt > 30 * 60_000) {
+        // A buyer whom Stripe sent back keeps the message and its "Check again" button; an abandoned checkout is dropped.
+        if (!pending?.sessionId) setCheckoutStatus((s) => (s === 'waiting' ? 'idle' : s));
+        return;
+      }
       if (document.visibilityState === 'visible' && (await checkPurchaseNow())) return;
       schedulePoll(startedAt);
     }, 5000);
@@ -316,9 +329,12 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
     // "Reopen checkout" keeps the reference, so paying in either tab unlocks PRO here.
     const pending = { ref: loadPending()?.ref ?? newRef(), addons, startedAt: Date.now() };
     savePending(pending);
+    setBackFromStripe(false);
     track('checkout_reached');
     const url = checkoutUrl(addons, pending.ref, userEmail);
-    const w = window.open(url, '_blank');
+    // The empty third argument changes nothing for the browser. It keeps the text `window.open(x,"_blank")` out of the
+    // built file, because the live proxy Worker still replaces that text with code that this app no longer contains.
+    const w = window.open(url, '_blank', '');
     if (!w) {
       // Popup blocked: pay in this tab. The pending ref survives in localStorage, and the claim
       // runs again when Stripe sends the buyer back (or on the next visit).
@@ -336,6 +352,7 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
     if (pollTimer.current) clearTimeout(pollTimer.current);
     setCheckoutStatus('idle');
     setCheckoutError(null);
+    setBackFromStripe(false);
   }, []);
 
   // Boot: stored license, Stripe return (?payment=success&session_id=…), e-mailed restore link (?restore=…).
@@ -381,16 +398,29 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
     } else if (cameBackFromStripe && (sessionId || loadPending())) {
       // The address is cleaned above, so keep the session id: a reload or a slow server must not lose a paid order.
       if (sessionId) savePending({ ref: newRef(), addons: [], startedAt: Date.now(), ...loadPending(), sessionId });
+      // Say "checking" at once. The PRO page also shows "not confirmed yet", the error and "Restore purchase".
+      screenFromAddress.current = true;
+      setBackFromStripe(true);
+      setScreen('upgrade');
       checkPurchaseNow(sessionId).then((ok) => {
-        if (ok) return;
-        setScreen('upgrade'); // where "waiting", the error and "Restore purchase" are shown
-        if (loadPending()) schedulePoll(loadPending()!.startedAt);
+        if (!ok && loadPending()) schedulePoll(loadPending()!.startedAt);
       });
-    } else if (params.get('purchase') === 'done' && stored) {
-      setScreen('purchase-success');
+    } else if (cameBackFromStripe && !stored) {
+      // Somebody opened the "after payment" address without an order: nothing to congratulate on, but maybe a buyer.
+      screenFromAddress.current = true;
+      setCheckoutStatus('nothing');
+      setScreen('upgrade');
+    } else if (cameBackFromStripe || params.get('purchase') === 'done') {
+      screenFromAddress.current = true;
+      setScreen('purchase-success'); // it only congratulates when PRO is active here
     } else {
       const pending = loadPending();
-      if (pending && !stored) { setCheckoutStatus('waiting'); schedulePoll(pending.startedAt); }
+      if (pending && !stored) {
+        setBackFromStripe(Boolean(pending.sessionId));
+        setCheckoutStatus('waiting');
+        // Ask once straight away: a buyer who comes back after the 30 minutes of polling was never asked about again.
+        checkPurchaseNow().then((ok) => { if (!ok && loadPending()) schedulePoll(pending.startedAt); });
+      }
     }
 
     // Another tab (e.g. the one Stripe redirected to) stored a license: pick it up here.
@@ -398,7 +428,7 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
       if (e.key !== LICENSE_KEY) return;
       const l = loadLicense();
       setLicense(l);
-      if (l) { savePending(null); setCheckoutStatus('idle'); }
+      if (l) { savePending(null); setCheckoutStatus('idle'); setBackFromStripe(false); }
     };
     window.addEventListener('storage', onStorage);
     return () => {
@@ -434,7 +464,9 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(data.eveningDates)) setEveningDates(data.eveningDates);
         if (data.dayStack?.date && Array.isArray(data.dayStack.ids)) setDayStack(data.dayStack);
 
-        if (data.userName && data.archetypeId) {
+        if (screenFromAddress.current) {
+          // keep the screen that the address asked for
+        } else if (data.userName && data.archetypeId) {
           const transient = ['welcome', 'purchase-success', 'upgrade', 'stack-execution', 'evening-stack', 'protocol-day'];
           setScreen(data.screen && !transient.includes(data.screen) ? data.screen : 'home');
         } else if (data.screen) {
@@ -628,7 +660,7 @@ export function GrowOSProvider({ children }: { children: ReactNode }) {
     activeProtocol, protocolProgress, startProtocol, restartProtocol, completeProtocolDay,
     viewedProtocolId, openProtocol,
     isPro, entitlements, licenseSource, license, purchaseConfig,
-    checkoutStatus, checkoutError, startCheckout, checkPurchaseNow: () => checkPurchaseNow(),
+    checkoutStatus, checkoutError, backFromStripe, startCheckout, checkPurchaseNow: () => checkPurchaseNow(),
     cancelPendingCheckout, applyLicense,
     journalEntries, addJournalEntry,
     dailyLogs, logDailyCompletion,

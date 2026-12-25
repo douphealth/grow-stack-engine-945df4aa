@@ -3,6 +3,7 @@ import { useGrowOS } from '@/lib/growos-context';
 import { PROTOCOLS } from '@/lib/growos-data';
 import { PROTOCOL_DAYS } from '@/lib/protocol-days';
 import { ADDONS, PRO_PRICE_CENTS, SUPPORT_URL, formatUsd, totalCents, type AddonId } from '../../../shared/catalog';
+import LegalLinks from './LegalLinks';
 import RestorePurchase from './RestorePurchase';
 import { ChevronLeft, ChevronRight, Check, Minus, Crown, Loader2, ExternalLink, Shield, AlertCircle } from 'lucide-react';
 
@@ -33,7 +34,7 @@ const Cell = ({ v, pro }: { v: string | boolean; pro?: boolean }) =>
     : <span className={`text-xs font-semibold ${pro ? 'text-accent' : 'text-muted-foreground'}`}>{v}</span>;
 
 export default function UpgradeScreen() {
-  const { setScreen, archetype, openProtocol, isPro, licenseSource, purchaseConfig, startCheckout, checkoutStatus, checkoutError, checkPurchaseNow, cancelPendingCheckout } = useGrowOS();
+  const { setScreen, archetype, openProtocol, isPro, licenseSource, purchaseConfig, startCheckout, checkoutStatus, checkoutError, backFromStripe, checkPurchaseNow, cancelPendingCheckout } = useGrowOS();
   const [addons, setAddons] = useState<AddonId[]>([]);
   const [showRestore, setShowRestore] = useState(false);
 
@@ -42,11 +43,15 @@ export default function UpgradeScreen() {
   const total = totalCents(chosen);
   const toggle = (a: AddonId) => setAddons((cur) => (cur.includes(a) ? cur.filter((x) => x !== a) : [...cur, a]));
   const waiting = checkoutStatus === 'waiting' || checkoutStatus === 'verifying';
+  // Stripe sent the buyer back: a payment was most likely made, so the buy button waits until we know.
+  const returned = waiting && backFromStripe;
+  const nothingToConfirm = checkoutStatus === 'nothing' && !isPro;
+  const restoreShownAbove = checkoutStatus === 'error' || nothingToConfirm;
 
   return (
-    <div className="min-h-screen pb-40 px-5 pt-6 max-w-md mx-auto">
+    <div className="min-h-screen pb-48 px-5 pt-6 max-w-md mx-auto">
       <div className="flex items-center gap-3 mb-5">
-        <button onClick={() => setScreen(archetype ? 'home' : 'welcome')} aria-label="Back" className="p-2 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors">
+        <button onClick={() => setScreen(archetype ? 'home' : 'welcome')} aria-label="Back" className="p-3 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors">
           <ChevronLeft className="w-5 h-5" />
         </button>
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">GrowOS PRO</span>
@@ -58,7 +63,7 @@ export default function UpgradeScreen() {
         </div>
         <h1 className="text-3xl font-heading font-bold text-foreground mb-2">GrowOS PRO</h1>
         <p className="text-sm text-muted-foreground">
-          One payment of <span className="text-foreground font-semibold">{formatUsd(PRO_PRICE_CENTS)}</span>. Lifetime access, no subscription.
+          One payment of <span className="text-foreground font-semibold">US{formatUsd(PRO_PRICE_CENTS)}</span>. Lifetime access, no subscription.
         </p>
       </header>
 
@@ -74,15 +79,47 @@ export default function UpgradeScreen() {
       )}
 
       {/* First on the page: a buyer who comes back from Stripe must see this before the price. */}
-      {waiting && (
+      {returned && (
+        <div role="status" aria-live="polite" className="glass-card p-4 mb-5 text-sm">
+          <p className="font-semibold text-foreground flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden />
+            {checkoutStatus === 'verifying' ? 'Checking your payment with Stripe…' : 'Your payment is not confirmed yet'}
+          </p>
+          <p className="text-muted-foreground mt-1">
+            If you have paid, please don’t pay again. PRO opens here by itself as soon as Stripe confirms the payment. You can close this
+            page and come back later on this device: we ask again.
+          </p>
+          <button onClick={() => checkPurchaseNow()} disabled={checkoutStatus === 'verifying'}
+            className="mt-2 min-h-[44px] font-semibold text-primary disabled:opacity-60">Check again</button>
+          <p className="text-muted-foreground">
+            Still locked after a few minutes? <a href={SUPPORT_URL} target="_blank" rel="noopener" className="underline text-foreground">Contact us</a> with
+            the e-mail you paid with.
+          </p>
+        </div>
+      )}
+
+      {nothingToConfirm && (
+        <div className="mb-5">
+          <div role="status" className="glass-card p-4 mb-3 text-sm">
+            <p className="font-semibold text-foreground">There is no payment to confirm here</p>
+            <p className="text-muted-foreground mt-1">
+              If you have paid, please don’t pay again. Enter the e-mail you paid with below, and we send you a link that opens PRO on this
+              device. If that does not help, <a href={SUPPORT_URL} target="_blank" rel="noopener" className="underline text-foreground">contact us</a>.
+            </p>
+          </div>
+          <RestorePurchase />
+        </div>
+      )}
+
+      {waiting && !returned && (
         <div role="status" aria-live="polite" className="glass-card p-4 mb-5 text-sm">
           <p className="font-semibold text-foreground flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Waiting for your payment…
           </p>
           <p className="text-xs text-muted-foreground mt-1">Finish paying in the Stripe tab. If you have paid, please don’t pay again: PRO unlocks here as soon as Stripe confirms it.</p>
-          <div className="flex gap-3 mt-3 text-xs">
-            <button onClick={() => checkPurchaseNow()} className="font-semibold text-primary">I’ve paid, check now</button>
-            <button onClick={cancelPendingCheckout} className="text-muted-foreground">Cancel</button>
+          <div className="flex gap-3 mt-1 text-xs">
+            <button onClick={() => checkPurchaseNow()} className="min-h-[44px] font-semibold text-primary">I’ve paid, check now</button>
+            <button onClick={cancelPendingCheckout} className="min-h-[44px] min-w-[44px] text-muted-foreground">Cancel</button>
           </div>
         </div>
       )}
@@ -167,16 +204,17 @@ export default function UpgradeScreen() {
       )}
 
       <div className="text-center text-xs text-muted-foreground space-y-2">
-        <button onClick={() => setShowRestore((v) => !v)} className="font-semibold text-primary">
+        <button onClick={() => setShowRestore((v) => !v)} aria-expanded={showRestore} className="min-h-[44px] font-semibold text-primary">
           Already bought? Restore purchase
         </button>
-        {showRestore && checkoutStatus !== 'error' && <RestorePurchase />}
+        {showRestore && !restoreShownAbove && <RestorePurchase />}
         <p>
           Questions or a refund request? <a href={SUPPORT_URL} target="_blank" rel="noopener" className="underline">Contact us</a>
         </p>
+        <LegalLinks />
       </div>
 
-      {!isPro && (
+      {!isPro && !returned && (
         <div className="fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur border-t border-border/40 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="max-w-md mx-auto">
             <button
@@ -186,8 +224,9 @@ export default function UpgradeScreen() {
               {waiting ? 'Reopen checkout' : 'Get PRO'} · {formatUsd(total)}
               <ExternalLink className="w-4 h-4" aria-hidden />
             </button>
-            <p className="mt-2 text-[11px] text-muted-foreground flex items-center justify-center gap-1">
-              <Shield className="w-3 h-3" aria-hidden /> One-time payment in USD, processed by Stripe in a new tab.
+            <p className="mt-2 text-xs text-muted-foreground text-center">
+              <Shield className="inline w-3 h-3 mr-1 align-[-1px]" aria-hidden />Stripe takes the payment in a new tab and may show it in your own
+              currency. You see the exact amount before you pay.
             </p>
           </div>
         </div>

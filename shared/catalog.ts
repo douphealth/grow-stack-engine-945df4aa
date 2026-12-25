@@ -48,6 +48,9 @@ export const ENTITLEMENTS_BY_TOTAL: Record<number, Entitlement[]> = {
 export const formatUsd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 export const SUPPORT_URL = 'https://gearuptogrow.com/contact/';
+/** public/terms.html, which Cloudflare Pages serves at /terms. */
+export const TERMS_URL = '/terms';
+export const PRIVACY_URL = 'https://gearuptogrow.com/privacy-policy/';
 
 /** Privacy-friendly funnel events (counted per day, no identifiers). */
 export const FUNNEL_EVENTS = ['plan_generated', 'upgrade_clicked', 'checkout_reached', 'purchase'] as const;
