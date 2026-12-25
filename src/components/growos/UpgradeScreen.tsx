@@ -5,6 +5,7 @@ import { PROTOCOL_DAYS } from '@/lib/protocol-days';
 import { ADDONS, PRO_PRICE_CENTS, SUPPORT_URL, formatUsd, totalCents, type AddonId } from '../../../shared/catalog';
 import LegalLinks from './LegalLinks';
 import RestorePurchase from './RestorePurchase';
+import { useOnlineStatus } from '@/hooks/use-online-status';
 import { ChevronLeft, ChevronRight, Check, Minus, Crown, Loader2, ExternalLink, Shield, AlertCircle } from 'lucide-react';
 
 const FREE = PROTOCOLS.filter((p) => !p.isPremium);
@@ -37,6 +38,7 @@ export default function UpgradeScreen() {
   const { setScreen, archetype, openProtocol, isPro, licenseSource, purchaseConfig, startCheckout, checkoutStatus, checkoutError, backFromStripe, checkPurchaseNow, cancelPendingCheckout } = useGrowOS();
   const [addons, setAddons] = useState<AddonId[]>([]);
   const [showRestore, setShowRestore] = useState(false);
+  const online = useOnlineStatus();
 
   const offered = (Object.keys(ADDONS) as AddonId[]).filter((a) => purchaseConfig.addons[a]);
   const chosen = addons.filter((a) => offered.includes(a));
@@ -64,6 +66,7 @@ export default function UpgradeScreen() {
         <h1 className="text-3xl font-heading font-bold text-foreground mb-2">GrowOS PRO</h1>
         <p className="text-sm text-muted-foreground">
           One payment of <span className="text-foreground font-semibold">US{formatUsd(PRO_PRICE_CENTS)}</span>. Lifetime access, no subscription.
+          PRO opens here by itself after you pay.
         </p>
       </header>
 
@@ -209,7 +212,7 @@ export default function UpgradeScreen() {
         </button>
         {showRestore && !restoreShownAbove && <RestorePurchase />}
         <p>
-          Questions or a refund request? <a href={SUPPORT_URL} target="_blank" rel="noopener" className="underline">Contact us</a>
+          Questions or a refund request? <a href={SUPPORT_URL} target="_blank" rel="noopener" className="tap underline">Contact us</a>
         </p>
         <LegalLinks />
       </div>
@@ -218,15 +221,19 @@ export default function UpgradeScreen() {
         <div className="fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur border-t border-border/40 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="max-w-md mx-auto">
             <button
-              onClick={() => startCheckout(chosen)}
-              className="w-full min-h-[52px] rounded-xl gradient-accent text-accent-foreground font-heading font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+              // The message about the open payment stands at the top of the page.
+              onClick={() => { startCheckout(chosen); window.scrollTo({ top: 0 }); }}
+              disabled={!online}
+              className="w-full min-h-[52px] rounded-xl gradient-accent text-accent-foreground font-heading font-bold text-lg flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
             >
               {waiting ? 'Reopen checkout' : 'Get PRO'} · {formatUsd(total)}
               <ExternalLink className="w-4 h-4" aria-hidden />
             </button>
             <p className="mt-2 text-xs text-muted-foreground text-center">
-              <Shield className="inline w-3 h-3 mr-1 align-[-1px]" aria-hidden />Stripe takes the payment in a new tab and may show it in your own
-              currency. You see the exact amount before you pay.
+              {online ? (
+                <><Shield className="inline w-3 h-3 mr-1 align-[-1px]" aria-hidden />Stripe takes the payment in a new tab and may show it in your own
+                currency. You see the exact amount before you pay.</>
+              ) : 'You are offline. The payment page needs a connection. Nothing was charged.'}
             </p>
           </div>
         </div>

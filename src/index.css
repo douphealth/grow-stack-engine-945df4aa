@@ -110,6 +110,17 @@
     box-shadow: var(--shadow-accent-glow);
   }
 
+  /* A small text link or switch that can be hit with a finger: the look stays, the touch area is 44 px or more. */
+  .tap {
+    position: relative;
+  }
+
+  .tap::after {
+    content: '';
+    position: absolute;
+    inset: -14px -6px;
+  }
+
   .animate-float {
     animation: float 6s ease-in-out infinite;
   }

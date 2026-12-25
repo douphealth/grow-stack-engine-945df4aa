@@ -1,25 +1,30 @@
 import { useGrowOS } from '@/lib/growos-context';
 import { track } from '@/lib/license';
 import { PROTOCOLS } from '@/lib/growos-data';
-import { startableProtocol } from '@/lib/protocols';
+import { GOAL_PROTOCOL, startableProtocol } from '@/lib/protocols';
 import { ArrowRight } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const GOALS = [
-  { id: 'focus', emoji: '🎯', label: 'Sharpen My Focus', desc: 'Deep work & concentration', protocolId: 'focus-forge' },
-  { id: 'stress', emoji: '🧘', label: 'Reduce Stress', desc: 'Calm mind & inner peace', protocolId: 'stress-detox' },
-  { id: 'productivity', emoji: '⚡', label: 'Boost Productivity', desc: 'Get more done, better', protocolId: 'anti-procrastination' },
-  { id: 'confidence', emoji: '💪', label: 'Build Confidence', desc: 'Self-belief & courage', protocolId: 'confidence-catalyst' },
-  { id: 'habits', emoji: '🏗️', label: 'Build Better Habits', desc: 'Consistency & discipline', protocolId: 'morning-ritual' },
-  { id: 'mindset', emoji: '🧠', label: 'Growth Mindset', desc: 'Rewire my thinking', protocolId: 'growth-mindset' },
+  { id: 'focus', emoji: '🎯', label: 'Sharpen My Focus', desc: 'Deep work & concentration' },
+  { id: 'stress', emoji: '🧘', label: 'Reduce Stress', desc: 'Calm mind & inner peace' },
+  { id: 'productivity', emoji: '⚡', label: 'Boost Productivity', desc: 'Get more done, better' },
+  { id: 'confidence', emoji: '💪', label: 'Build Confidence', desc: 'Self-belief & courage' },
+  { id: 'habits', emoji: '🏗️', label: 'Build Better Habits', desc: 'Consistency & discipline' },
+  { id: 'mindset', emoji: '🧠', label: 'Growth Mindset', desc: 'Rewire my thinking' },
 ];
 
 export default function GoalSelect() {
   const { setPrimaryGoal, setScreen, startProtocol, setGrowthScore, isPro } = useGrowOS();
   const [selected, setSelected] = useState('');
   const chosen = GOALS.find(g => g.id === selected);
-  const wanted = chosen && PROTOCOLS.find(p => p.id === chosen.protocolId);
-  const start = chosen && startableProtocol(chosen.protocolId, isPro);
+  const wanted = chosen && PROTOCOLS.find(p => p.id === GOAL_PROTOCOL[chosen.id]);
+  const start = chosen && startableProtocol(GOAL_PROTOCOL[chosen.id], isPro);
+
+  const go = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (selected) go.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [selected]);
 
   const handleContinue = () => {
     if (!start) return;
@@ -43,7 +48,7 @@ export default function GoalSelect() {
 
       <div className="space-y-3 flex-1">
         {GOALS.map((goal, i) => {
-          const protocol = PROTOCOLS.find(p => p.id === goal.protocolId);
+          const protocol = PROTOCOLS.find(p => p.id === GOAL_PROTOCOL[goal.id]);
           const isLocked = protocol?.isPremium && !isPro;
           return (
             <button
@@ -78,9 +83,10 @@ export default function GoalSelect() {
       )}
 
       <button
+        ref={go}
         disabled={!selected}
         onClick={handleContinue}
-        className="w-full py-4 rounded-xl gradient-primary text-primary-foreground font-heading font-semibold text-lg flex items-center justify-center gap-2 glow-primary hover:opacity-90 transition-all active:scale-[0.98] mt-6 disabled:opacity-30 disabled:cursor-not-allowed"
+        className="w-full py-4 rounded-xl gradient-primary text-primary-foreground font-heading font-semibold text-lg flex items-center justify-center gap-2 glow-primary hover:opacity-90 transition-all active:scale-[0.98] mt-6 scroll-mb-4 disabled:opacity-30 disabled:cursor-not-allowed"
       >
         Let's Go
         <ArrowRight className="w-5 h-5" />

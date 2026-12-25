@@ -164,7 +164,7 @@ export default function EmailAcademyHub() {
           <button
             onClick={() => setScreen('home')}
             aria-label="Back to home"
-            className="p-2 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+            className="p-3 rounded-lg bg-secondary text-muted-foreground hover:text-foreground transition-colors"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -210,7 +210,7 @@ export default function EmailAcademyHub() {
               value={subscribeEmail}
               onChange={(e) => setSubscribeEmail(e.target.value)}
               disabled={isSubscribing}
-              className="w-full px-4 py-3 rounded-xl bg-secondary border border-border text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent transition-all text-center"
+              className="w-full px-4 py-3 rounded-xl bg-secondary border border-border text-foreground text-base focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent transition-all text-center"
             />
             <button
               type="submit"
@@ -392,7 +392,7 @@ export default function EmailAcademyHub() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleCopy(activeEmailData.body)}
-                        className="flex-1 py-2.5 rounded-xl bg-secondary text-foreground text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-secondary/80 transition-all"
+                        className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-secondary text-foreground text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-secondary/80 transition-all"
                       >
                         {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                         {copied ? 'Copied' : 'Copy Email Text'}
@@ -401,7 +401,7 @@ export default function EmailAcademyHub() {
                         href="https://gearuptogrow.com"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 py-2.5 rounded-xl bg-secondary text-foreground/80 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-secondary/80 hover:text-foreground transition-all"
+                        className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-secondary text-foreground/80 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-secondary/80 hover:text-foreground transition-all"
                       >
                         🌐 Visit Blog
                       </a>

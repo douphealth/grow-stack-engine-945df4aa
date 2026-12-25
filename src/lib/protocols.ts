@@ -24,6 +24,16 @@ export function protocolState(id: string | null, progress: ProtocolProgress, tod
   return { id: p.id, totalDays: p.days, doneCount, doneToday, finished, day: finished || doneToday ? Math.max(1, doneCount) : doneCount + 1 };
 }
 
+/** The protocol that fits each goal of the goal screen. */
+export const GOAL_PROTOCOL: Record<string, string> = {
+  focus: 'focus-forge',
+  stress: 'stress-detox',
+  productivity: 'anti-procrastination',
+  confidence: 'confidence-catalyst',
+  habits: 'morning-ritual',
+  mindset: 'growth-mindset',
+};
+
 /** Free plan: the closest free protocol for a goal whose own protocol is in PRO. */
 const FREE_ALTERNATIVE: Record<string, string> = {
   'confidence-catalyst': 'anti-procrastination',

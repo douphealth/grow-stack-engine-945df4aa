@@ -82,14 +82,14 @@ export default function JournalScreen() {
           aria-label="Journal entry"
           placeholder="Write your thoughts..."
           rows={6}
-          className="w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none focus:outline-none text-sm leading-relaxed"
+          className="w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none focus:outline-none text-base leading-relaxed"
         />
         <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/50">
           <span className="text-xs text-muted-foreground">{entry.length} characters</span>
           <button
             onClick={handleSave}
             disabled={!entry.trim()}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg gradient-primary text-primary-foreground text-sm font-medium disabled:opacity-30 hover:opacity-90 transition-all"
+            className="flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg gradient-primary text-primary-foreground text-sm font-medium disabled:opacity-30 hover:opacity-90 transition-all"
           >
             <Send className="w-3.5 h-3.5" />
             {saved ? 'Saved! ✓' : 'Save'}

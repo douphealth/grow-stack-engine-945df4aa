@@ -164,7 +164,7 @@ export default function ProfileScreen() {
   return (
     <div className="min-h-screen pb-24 px-5 pt-6 max-w-md mx-auto">
       <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => setScreen('home')} aria-label="Back to home" className="p-2 rounded-lg bg-secondary text-muted-foreground">
+        <button onClick={() => setScreen('home')} aria-label="Back to home" className="p-3 rounded-lg bg-secondary text-muted-foreground">
           <ChevronLeft className="w-5 h-5" />
         </button>
         <h1 className="text-xl font-heading font-bold text-foreground">Profile</h1>
@@ -189,7 +189,7 @@ export default function ProfileScreen() {
             <button
               onClick={handleShareDNA}
               disabled={isSharing}
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-sm text-foreground font-medium hover:bg-secondary/80 transition-all disabled:opacity-50"
+              className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-sm text-foreground font-medium hover:bg-secondary/80 transition-all disabled:opacity-50"
             >
               {isSharing ? (
                 <div>
@@ -251,7 +251,7 @@ export default function ProfileScreen() {
       {/* Restore on a new device; also offered to grandfathered (pre-license) PRO users */}
       {(!isPro || licenseSource === 'legacy') && (
         <div className="mb-4">
-          <button onClick={() => setShowRestore(v => !v)} className="w-full text-left text-sm font-semibold text-primary px-1 py-2">
+          <button onClick={() => setShowRestore(v => !v)} className="w-full min-h-[44px] text-left text-sm font-semibold text-primary px-1 py-2">
             {isPro ? 'Link this PRO to your e-mail (use it on other devices)' : 'Already bought PRO? Restore purchase'}
           </button>
           {showRestore && <RestorePurchase />}
@@ -271,7 +271,8 @@ export default function ProfileScreen() {
             <p className="text-xs text-muted-foreground">Browser notification, while GrowOS is open</p>
           </div>
           <Switch
-              aria-label="Daily browser reminder"
+            aria-label="Daily browser reminder"
+            className="tap"
             checked={notificationsEnabled && notifStatus === 'granted'}
             disabled={notifStatus === 'unsupported' || notifStatus === 'denied'}
             onCheckedChange={async (v) => {
@@ -306,7 +307,7 @@ export default function ProfileScreen() {
               type="time"
               value={notificationTime}
               onChange={(e) => e.target.value && setNotificationTime(e.target.value)}
-              className="bg-secondary text-foreground text-sm rounded-md px-2 py-1 border border-border"
+              className="min-h-[44px] bg-secondary text-foreground text-base rounded-md px-3 py-1 border border-border"
             />
           </div>
         )}
@@ -342,7 +343,7 @@ export default function ProfileScreen() {
             {effectiveStatus === 'enabled' && (
               <button
                 onClick={sendTestReminder}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-secondary text-foreground text-xs font-medium hover:bg-secondary/80 transition-all"
+                className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-secondary text-foreground text-xs font-medium hover:bg-secondary/80 transition-all"
               >
                 <Send className="w-3.5 h-3.5" />
                 Send test reminder
@@ -351,7 +352,7 @@ export default function ProfileScreen() {
             {(effectiveStatus === 'idle' || effectiveStatus === 'blocked') && (
               <button
                 onClick={retryScheduling}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-all"
+                className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-all"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Turn on browser reminders
