@@ -34,6 +34,7 @@ let sessions: Record<string, CheckoutSession>;
 let mails: { to: string; subject: string; html: string; scheduledAt?: string; batchId?: string }[];
 let cancels: string[];
 let schedFail: boolean;
+let sessionsOnlyKey: boolean;
 let waits: Promise<unknown>[];
 
 function ctx(path: string, body?: unknown, init: RequestInit = {}, params: Record<string, string> = {}): Ctx {
@@ -53,6 +54,7 @@ beforeEach(() => {
   mails = [];
   cancels = [];
   schedFail = false;
+  sessionsOnlyKey = false;
   waits = [];
   env = {
     DB: createD1(), LICENSE_SECRET: SECRET, STRIPE_SECRET_KEY: 'rk_test_fake', STRIPE_WEBHOOK_SECRET: WHSEC,
@@ -70,6 +72,7 @@ beforeEach(() => {
     if (url.host === 'stripe.test') {
       expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer rk_test_fake');
       const m = url.pathname.match(/^\/v1\/checkout\/sessions\/([^/]+)$/);
+      if (m && sessionsOnlyKey && url.search.includes('latest_charge')) return new Response('{"error":{}}', { status: 403 });
       if (m) return sessions[m[1]] ? Response.json(sessions[m[1]]) : new Response('{}', { status: 404 });
       if (url.pathname === '/v1/checkout/sessions') {
         const email = url.searchParams.get('customer_details[email]');
@@ -206,6 +209,38 @@ describe('purchase flow', () => {
     await restore(ctx('/api/license/restore', { email: 'buyer@example.com' }));
     await settle();
     expect(mails).toHaveLength(0);
+  });
+
+  describe('refunded in Stripe, and no refund message ever reached us', () => {
+    const intent = (amount_refunded: number) => ({ id: 'pi_1', latest_charge: { amount: 799, amount_refunded, refunded: amount_refunded === 799 } }) as unknown as string;
+    const old = (amount_refunded: number) => session({ id: 'cs_test_refundNotStored0001', client_reference_id: null, payment_intent: intent(amount_refunded) });
+
+    it('a buyer from before licensing who was refunded gets no restore link and no token', async () => {
+      const s = (sessions[old(799).id] = old(799));
+      expect(await (await restore(ctx('/api/license/restore', { email: 'buyer@example.com' }))).json()).toMatchObject({ ok: true });
+      await settle();
+      expect(mails).toHaveLength(0);
+      expect((await claim(ctx('/api/license/claim', { session_id: s.id }))).status).toBe(404);
+    });
+
+    it('a stored purchase is switched off as soon as its session is read again', async () => {
+      const s = (sessions[old(0).id] = old(0));
+      const { token } = await (await claim(ctx('/api/license/claim', { session_id: s.id }))).json();
+      sessions[s.id] = old(799);
+      expect((await claim(ctx('/api/license/claim', { session_id: s.id }))).status).toBe(404);
+      expect(await (await verifyEp(ctx('/api/license/verify', { token }))).json()).toMatchObject({ valid: false });
+    });
+
+    it('part of the money back keeps PRO', async () => {
+      sessions[old(300).id] = old(300);
+      expect(await (await claim(ctx('/api/license/claim', { session_id: old(300).id }))).json()).toMatchObject({ ok: true, entitlements: ['pro'] });
+    });
+
+    it('a key that may read Checkout Sessions only still unlocks a paid purchase', async () => {
+      sessionsOnlyKey = true;
+      const s = (sessions['cs_test_sessionsOnlyKey001'] = session({ id: 'cs_test_sessionsOnlyKey001' }));
+      expect(await (await claim(ctx('/api/license/claim', { session_id: s.id }))).json()).toMatchObject({ ok: true, entitlements: ['pro'] });
+    });
   });
 
   it('rejects a session_id that belongs to a different checkout ref', async () => {

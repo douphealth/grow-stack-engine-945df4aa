@@ -42,7 +42,7 @@ paid downloads, which are the only paid assets that leave the server.
 |---|---|---|
 | `DB` | D1 database (e.g. `growos-licenses`) | everything (licenses, purchases, events) |
 | `LICENSE_SECRET` | secret, 32+ random bytes | tokens, restore and download links |
-| `STRIPE_SECRET_KEY` | secret, **restricted** key: Checkout Sessions *read* | claim, restore backfill, webhook |
+| `STRIPE_SECRET_KEY` | secret, **restricted** key: Checkout Sessions *read*; with PaymentIntents and Charges *read* as well, claim and restore also see refunds in Stripe itself (without them only the `charge.refunded` webhook revokes) | claim, restore backfill, webhook |
 | `STRIPE_WEBHOOK_SECRET` | secret `whsec_…` | webhook (recommended) |
 | `BREVO_API_KEY` | secret | restore e-mails + purchase confirmation |
 | `MAIL_FROM` | var, default `info@gearuptogrow.com` | sender (must be a verified Brevo sender) |
