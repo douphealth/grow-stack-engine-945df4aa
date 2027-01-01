@@ -1,6 +1,6 @@
 import type { Entitlement } from '../shared/catalog';
 import { sign } from './crypto';
-import { countEvent, ensureSchema, markEmailSent, recordPurchase, type License } from './db';
+import { countEvent, ensureSchema, markEmailSent, recordPurchase, refundPurchase, type License } from './db';
 import type { Env } from './env';
 import { mailConfigured, sendPurchaseConfirmation } from './mail';
 import { entitlementsFor, sessionEmail, type CheckoutSession } from './stripe';
@@ -20,6 +20,11 @@ export const maskEmail = (e: string) => e.replace(/^(.)[^@]*(@.*)$/, (_m, a, b) 
 export async function grantFromSession(
   env: Env, session: CheckoutSession, origin: string, waitUntil: (p: Promise<unknown>) => void,
 ): Promise<Grant | null> {
+  // Stripe says it was refunded: switch off what was stored, in case the refund message never arrived.
+  if (session.refunded && session.payment_intent) {
+    await ensureSchema(env.DB!);
+    await refundPurchase(env.DB!, session.payment_intent);
+  }
   const ent = entitlementsFor(session, env);
   const email = sessionEmail(session);
   if (!ent || !email) return null;

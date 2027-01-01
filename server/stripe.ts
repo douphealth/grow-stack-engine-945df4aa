@@ -14,6 +14,8 @@ export interface CheckoutSession {
   customer_email?: string | null;
   payment_link?: string | null;
   payment_intent?: string | null;
+  /** The whole payment was given back. A refunded session still says payment_status "paid". */
+  refunded?: boolean;
   livemode: boolean;
   created: number;
   line_items?: { data: { description?: string | null; price?: { product?: string | { name?: string } } }[] };
@@ -33,8 +35,25 @@ async function stripeGet<T>(env: Env, path: string, params: [string, string][] =
   return (await res.json()) as T;
 }
 
-export function getSession(env: Env, id: string): Promise<CheckoutSession> {
-  return stripeGet<CheckoutSession>(env, `/v1/checkout/sessions/${encodeURIComponent(id)}`, [['expand[]', 'line_items']]);
+interface ExpandedIntent { id: string; latest_charge?: { refunded?: boolean; amount?: number; amount_refunded?: number } | string | null }
+type RawSession = Omit<CheckoutSession, 'payment_intent'> & { payment_intent?: ExpandedIntent | string | null };
+
+/** The session with its line items, and whether the payment was refunded in full. */
+export async function getSession(env: Env, id: string): Promise<CheckoutSession> {
+  const path = `/v1/checkout/sessions/${encodeURIComponent(id)}`;
+  let raw: RawSession;
+  try {
+    raw = await stripeGet<RawSession>(env, path, [['expand[]', 'line_items'], ['expand[]', 'payment_intent.latest_charge']]);
+  } catch (e) {
+    // A restricted key may read Checkout Sessions only. Then the refund webhook alone revokes, as before.
+    if (!(e instanceof StripeError) || ![400, 401, 403].includes(e.status)) throw e;
+    raw = await stripeGet<RawSession>(env, path, [['expand[]', 'line_items']]);
+  }
+  const intent = raw.payment_intent;
+  if (!intent || typeof intent === 'string') return { ...raw, payment_intent: intent ?? null };
+  const charge = typeof intent.latest_charge === 'object' ? intent.latest_charge : null;
+  const refunded = Boolean(charge && (charge.refunded || ((charge.amount ?? 0) > 0 && (charge.amount_refunded ?? 0) >= charge.amount!)));
+  return { ...raw, payment_intent: intent.id, refunded };
 }
 
 export async function listCompleteSessions(env: Env, filter: { createdGte?: number; email?: string }): Promise<CheckoutSession[]> {
@@ -53,7 +72,7 @@ export const sessionEmail = (s: CheckoutSession) => (s.customer_details?.email |
  */
 export function entitlementsFor(s: CheckoutSession, env: Env): Entitlement[] | null {
   if (s.status !== 'complete') return null;
-  if (s.payment_status !== 'paid') return null;
+  if (s.payment_status !== 'paid' || s.refunded) return null;
   if (s.mode && s.mode !== 'payment') return null;
 
   const names = (s.line_items?.data || []).map((li) => {
