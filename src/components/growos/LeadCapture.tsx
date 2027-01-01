@@ -66,6 +66,11 @@ export default function LeadCapture() {
     setError(null);
 
     const trimmedEmail = email.trim();
+    // The e-mail is optional: nothing typed and no course asked for is the same as the skip link.
+    if (!trimmedEmail && !optIn) {
+      handleSkip();
+      return;
+    }
     if (!trimmedEmail) {
       setError('Email address is required.');
       return;
